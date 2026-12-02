@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import {
   User,
   onAuthStateChanged,
@@ -39,6 +39,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isFirebaseConfigured && Boolean(auth)
   );
   const [sessionKicked, setSessionKicked] = useState(false);
+  const isSigningInRef = useRef(false);
 
   const loadOrCreateProfile = useCallback(
     async (user: User, isFreshLogin = false) => {
@@ -123,7 +124,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsub = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
       if (user) {
-        await loadOrCreateProfile(user, false);
+        if (!isSigningInRef.current) {
+          await loadOrCreateProfile(user, false);
+        }
       } else {
         setProfile(null);
       }
@@ -134,11 +137,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Real-time single-device session enforcement for students
   useEffect(() => {
-    if (!db || !auth || !firebaseUser) return;
+    if (!db || !auth || !firebaseUser || !profile || loading) return;
+    if (profile.role === "admin") return;
     const userRef = doc(db, "users", firebaseUser.uid);
 
     const unsub = onSnapshot(userRef, async (snap) => {
-      if (!snap.exists()) return;
+      if (!snap.exists() || snap.metadata.fromCache || isSigningInRef.current) {
+        return;
+      }
       const data = snap.data() as UserProfile;
       if (data.role === "admin") return;
 
@@ -154,7 +160,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => unsub();
-  }, [firebaseUser]);
+  }, [firebaseUser, profile, loading]);
 
   // Live online presence heartbeat every 30s
   useEffect(() => {
@@ -181,9 +187,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error("Firebase is not configured yet.");
     }
     setSessionKicked(false);
-    const res = await signInWithPopup(auth, googleProvider);
-    await loadOrCreateProfile(res.user, true);
-    return res.user;
+    isSigningInRef.current = true;
+    try {
+      const res = await signInWithPopup(auth, googleProvider);
+      await loadOrCreateProfile(res.user, true);
+      return res.user;
+    } finally {
+      isSigningInRef.current = false;
+    }
   };
 
   const signOut = async () => {
