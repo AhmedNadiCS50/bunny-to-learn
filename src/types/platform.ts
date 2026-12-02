@@ -125,3 +125,14 @@ export interface SupportTicket {
   createdAt: number;
   updatedAt: number;
 }
+
+export interface CommunityMessage {
+  id: string;
+  uid: string;
+  senderName: string;
+  senderPhoto?: string;
+  senderRole: UserRole;
+  track?: TrackType;
+  text: string;
+  createdAt: number;
+}

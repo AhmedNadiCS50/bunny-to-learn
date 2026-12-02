@@ -64,6 +64,7 @@ export const translations = {
     tabExams: "الامتحانات المباشرة",
     tabResources: "المصادر",
     tabSupport: "الدعم الفني",
+    tabCommunity: "مجتمع الطلاب",
     tabLeaderboard: "لوحة الصدارة",
     tabProfile: "البروفايل",
 
@@ -199,6 +200,7 @@ export const translations = {
     tabExams: "Live Exams",
     tabResources: "Resources",
     tabSupport: "Tech Support",
+    tabCommunity: "Community",
     tabLeaderboard: "Leaderboard",
     tabProfile: "Profile",
 

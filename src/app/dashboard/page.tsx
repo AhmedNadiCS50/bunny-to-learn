@@ -14,6 +14,7 @@ import { ResourcesSection } from "@/components/student/ResourcesSection";
 import { SupportSection } from "@/components/student/SupportSection";
 import { LeaderboardSection } from "@/components/student/LeaderboardSection";
 import { ProfileSection } from "@/components/student/ProfileSection";
+import { CommunitySection } from "@/components/student/CommunitySection";
 import {
   ExamSubmission,
   Lecture,
@@ -31,6 +32,7 @@ import {
   Trophy,
   User,
   Sparkles,
+  MessageSquare,
 } from "lucide-react";
 
 type TabKey =
@@ -38,6 +40,7 @@ type TabKey =
   | "exams"
   | "resources"
   | "support"
+  | "community"
   | "leaderboard"
   | "profile";
 
@@ -140,6 +143,7 @@ export default function StudentDashboardPage() {
     { key: "exams", label: t.tabExams, icon: Timer },
     { key: "resources", label: t.tabResources, icon: FolderOpen },
     { key: "support", label: t.tabSupport, icon: LifeBuoy },
+    { key: "community", label: t.tabCommunity, icon: MessageSquare },
     { key: "leaderboard", label: t.tabLeaderboard, icon: Trophy },
     { key: "profile", label: t.tabProfile, icon: User },
   ];
@@ -236,6 +240,8 @@ export default function StudentDashboardPage() {
             onRefresh={loadData}
           />
         )}
+
+        {tab === "community" && <CommunitySection profile={profile} />}
 
         {tab === "leaderboard" && (
           <LeaderboardSection students={students} currentUid={profile.uid} />
