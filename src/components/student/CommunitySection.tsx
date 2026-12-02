@@ -11,7 +11,7 @@ import {
   orderBy,
   query,
 } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { CommunityMessage, UserProfile } from "@/types/platform";
 import { useLanguage } from "@/context/LanguageContext";
 import { MessageSquare, Send, Trash2, Radio } from "lucide-react";
@@ -44,7 +44,7 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
         );
       },
       (err) => {
-        setError(err.message);
+        setError(`[READ] ${err.message}`);
       }
     );
     return () => unsub();
@@ -60,8 +60,9 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
     setSending(true);
     setError("");
     try {
+      const currentUid = auth?.currentUser?.uid || profile.uid;
       await addDoc(collection(db, "communityMessages"), {
-        uid: profile.uid,
+        uid: currentUid,
         senderName: profile.fullName || "Student",
         senderPhoto: profile.photoURL || "",
         senderRole: profile.role || "student",
@@ -72,7 +73,7 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
       setText("");
     } catch (err: unknown) {
       setError(
-        err instanceof Error ? err.message : "Failed to send message"
+        `[SEND] ${err instanceof Error ? err.message : "Failed to send message"}`
       );
     } finally {
       setSending(false);
