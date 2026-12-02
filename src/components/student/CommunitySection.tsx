@@ -44,7 +44,9 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
         );
       },
       (err) => {
-        setError(`[READ] ${err.message}`);
+        setError(
+          `[READ] ${err.message} (project: ${db?.app.options.projectId || "?"}, auth: ${auth?.currentUser?.uid ? "OK" : "NULL"})`
+        );
       }
     );
     return () => unsub();
