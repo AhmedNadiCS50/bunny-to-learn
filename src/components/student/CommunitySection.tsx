@@ -103,9 +103,15 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
     const unsub = onSnapshot(
       collection(db, "users"),
       (snap) => {
-        setUsersList(snap.docs.map((d) => d.data() as UserProfile));
+        setUsersList(
+          snap.docs.map(
+            (d) => ({ ...d.data(), uid: d.id }) as UserProfile
+          )
+        );
       },
-      () => {}
+      (err) => {
+        setError(`[USERS] ${err.message}`);
+      }
     );
 
     return () => {
@@ -127,7 +133,9 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
       lastSeen: ts,
       isTyping,
       typingAt: isTyping ? ts : 0,
-    }).catch(() => {});
+    }).catch((err) => {
+      setError(`[TYPING] ${err.message}`);
+    });
   };
 
   const triggerTyping = () => {
@@ -223,19 +231,12 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
   const activeUsers = usersList.filter(
     (u) =>
       u.isOnline &&
-      u.lastSeen &&
-      now > 0 &&
-      Math.abs(now - u.lastSeen) < 120000
+      (!u.lastSeen || now === 0 || Math.abs(now - u.lastSeen) < 600000)
   );
   const activeCount = Math.max(1, activeUsers.length);
 
   const typingUsers = usersList.filter(
-    (u) =>
-      u.uid !== currentUid &&
-      u.isTyping &&
-      u.typingAt &&
-      now > 0 &&
-      Math.abs(now - u.typingAt) < 8000
+    (u) => u.uid !== currentUid && u.isTyping === true
   );
 
   return (
