@@ -11,7 +11,6 @@ import {
   onSnapshot,
   orderBy,
   query,
-  setDoc,
   updateDoc,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
@@ -31,19 +30,10 @@ import {
 const getNow = () => Date.now();
 const EMOJI_OPTIONS = ["👍", "❤️", "🔥", "👏", "😂"];
 
-interface PresenceDoc {
-  uid: string;
-  name: string;
-  photoURL?: string;
-  lastActiveAt: number;
-  isTyping?: boolean;
-  typingAt?: number;
-}
-
 export function CommunitySection({ profile }: { profile: UserProfile }) {
   const { lang, t } = useLanguage();
   const [messages, setMessages] = useState<CommunityMessage[]>([]);
-  const [presenceList, setPresenceList] = useState<PresenceDoc[]>([]);
+  const [usersList, setUsersList] = useState<UserProfile[]>([]);
   const [now, setNow] = useState(0);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -58,7 +48,7 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
   // Periodic clock for active/typing freshness
   useEffect(() => {
     const initId = setTimeout(() => setNow(getNow()), 0);
-    const id = setInterval(() => setNow(getNow()), 5000);
+    const id = setInterval(() => setNow(getNow()), 3000);
     return () => {
       clearTimeout(initId);
       clearInterval(id);
@@ -92,34 +82,28 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
     return () => unsub();
   }, []);
 
-  // Presence & typing listener + heartbeat
+  // Listen to users collection for live active count & typing indicators
   useEffect(() => {
     if (!db || !currentUid) return;
-    const presRef = doc(db, "communityPresence", currentUid);
+    const userRef = doc(db, "users", currentUid);
 
-    const updatePresence = (isTyping: boolean) => {
-      const ts = getNow();
-      setDoc(
-        presRef,
-        {
-          uid: currentUid,
-          name: profile.fullName || "Student",
-          photoURL: profile.photoURL || "",
-          lastActiveAt: ts,
-          isTyping,
-          typingAt: isTyping ? ts : 0,
-        },
-        { merge: true }
-      ).catch(() => {});
-    };
+    updateDoc(userRef, {
+      isOnline: true,
+      lastSeen: getNow(),
+      isTyping: false,
+    }).catch(() => {});
 
-    updatePresence(false);
-    const heartbeat = setInterval(() => updatePresence(false), 20000);
+    const heartbeat = setInterval(() => {
+      updateDoc(userRef, {
+        isOnline: true,
+        lastSeen: getNow(),
+      }).catch(() => {});
+    }, 20000);
 
     const unsub = onSnapshot(
-      collection(db, "communityPresence"),
+      collection(db, "users"),
       (snap) => {
-        setPresenceList(snap.docs.map((d) => d.data() as PresenceDoc));
+        setUsersList(snap.docs.map((d) => d.data() as UserProfile));
       },
       () => {}
     );
@@ -127,13 +111,9 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
     return () => {
       clearInterval(heartbeat);
       unsub();
-      setDoc(
-        presRef,
-        { isTyping: false, lastActiveAt: 0 },
-        { merge: true }
-      ).catch(() => {});
+      updateDoc(userRef, { isTyping: false }).catch(() => {});
     };
-  }, [currentUid, profile.fullName, profile.photoURL]);
+  }, [currentUid]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -142,18 +122,12 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
   const setTypingState = (isTyping: boolean) => {
     if (!db || !currentUid) return;
     const ts = getNow();
-    setDoc(
-      doc(db, "communityPresence", currentUid),
-      {
-        uid: currentUid,
-        name: profile.fullName || "Student",
-        photoURL: profile.photoURL || "",
-        lastActiveAt: ts,
-        isTyping,
-        typingAt: isTyping ? ts : 0,
-      },
-      { merge: true }
-    ).catch(() => {});
+    updateDoc(doc(db, "users", currentUid), {
+      isOnline: true,
+      lastSeen: ts,
+      isTyping,
+      typingAt: isTyping ? ts : 0,
+    }).catch(() => {});
   };
 
   const handleInputChange = (val: string) => {
@@ -161,10 +135,13 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
     if (profile.isMuted) return;
 
     const ts = getNow();
-    if (val.trim() && ts - lastTypingSentRef.current > 2000) {
+    if (val.trim() && ts - lastTypingSentRef.current > 1500) {
       lastTypingSentRef.current = ts;
       setTypingState(true);
+    } else if (!val.trim()) {
+      setTypingState(false);
     }
+
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     typingTimeoutRef.current = setTimeout(() => {
       setTypingState(false);
@@ -237,17 +214,22 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
     await deleteDoc(doc(db, "communityMessages", msgId));
   };
 
-  const activeUsers = presenceList.filter(
-    (p) => p.lastActiveAt && now - p.lastActiveAt < 60000
+  const activeUsers = usersList.filter(
+    (u) =>
+      u.isOnline &&
+      u.lastSeen &&
+      now > 0 &&
+      Math.abs(now - u.lastSeen) < 120000
   );
   const activeCount = Math.max(1, activeUsers.length);
 
-  const typingUsers = presenceList.filter(
-    (p) =>
-      p.uid !== currentUid &&
-      p.isTyping &&
-      p.typingAt &&
-      now - p.typingAt < 6000
+  const typingUsers = usersList.filter(
+    (u) =>
+      u.uid !== currentUid &&
+      u.isTyping &&
+      u.typingAt &&
+      now > 0 &&
+      Math.abs(now - u.typingAt) < 8000
   );
 
   return (
@@ -446,17 +428,17 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={tu.photoURL}
-                alt={tu.name}
+                alt={tu.fullName}
                 className="w-8 h-8 border-2 border-pixel-black object-cover shrink-0"
               />
             ) : (
               <div className="w-8 h-8 bg-pixel-yellow border-2 border-pixel-black flex items-center justify-center font-black text-xs shrink-0">
-                {tu.name?.[0] || "B"}
+                {tu.fullName?.[0] || "B"}
               </div>
             )}
             <div className="bg-pixel-white border-2 border-pixel-black px-3 py-2 shadow-[2px_2px_0px_#111] flex items-center gap-2">
               <span className="text-xs font-bold text-gray-700">
-                {tu.name}
+                {tu.fullName}
               </span>
               <span className="flex items-center gap-1" aria-label="Typing">
                 <span className="w-1.5 h-1.5 bg-pixel-crimson rounded-full animate-bounce [animation-delay:0ms]" />

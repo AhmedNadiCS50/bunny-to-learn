@@ -16,6 +16,8 @@ export interface UserProfile {
   xp: number;
   isOnline?: boolean;
   lastSeen?: number;
+  isTyping?: boolean;
+  typingAt?: number;
   isMuted?: boolean;
   isBanned?: boolean;
   warningsCount?: number;
