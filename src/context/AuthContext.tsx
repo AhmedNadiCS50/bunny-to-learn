@@ -57,6 +57,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (snap.exists()) {
         const data = snap.data() as UserProfile;
+        const isAdminEmail = isAllowedAdminEmail(user.email);
+        const hasCompleted =
+          data.onboardingComplete ||
+          isAdminEmail ||
+          Boolean(data.phone && data.contactPhone && data.birthDate);
+        const resolvedRole = isAdminEmail ? "admin" : data.role;
+
         if (isFreshLogin) {
           const updates = {
             isOnline: true,
@@ -65,14 +72,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             deviceInfo,
             locationInfo,
             lastLoginAt: Date.now(),
+            role: resolvedRole,
+            onboardingComplete: hasCompleted,
           };
-          await updateDoc(ref, updates).catch(() => {});
+          await setDoc(ref, updates, { merge: true }).catch(() => {});
           setProfile({ ...data, ...updates });
         } else {
-          await updateDoc(ref, { isOnline: true, lastSeen: Date.now() }).catch(
-            () => {}
-          );
-          setProfile({ ...data, isOnline: true, lastSeen: Date.now() });
+          const updates = {
+            isOnline: true,
+            lastSeen: Date.now(),
+            role: resolvedRole,
+            onboardingComplete: hasCompleted,
+          };
+          await setDoc(ref, updates, { merge: true }).catch(() => {});
+          setProfile({ ...data, ...updates });
         }
       } else {
         const role = isAllowedAdminEmail(user.email) ? "admin" : "student";

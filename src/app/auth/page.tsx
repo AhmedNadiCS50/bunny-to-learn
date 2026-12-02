@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { doc, updateDoc } from "firebase/firestore";
+import { doc, setDoc } from "firebase/firestore";
 import { db, isFirebaseConfigured } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
@@ -63,16 +63,20 @@ export default function AuthPage() {
     setSubmitting(true);
     setError("");
     try {
-      await updateDoc(doc(db, "users", firebaseUser.uid), {
-        fullName: fullName.trim(),
-        phone: phone.trim(),
-        contactPhone: contactPhone.trim(),
-        birthDate,
-        track,
-        onboardingComplete: true,
-        isOnline: true,
-        lastSeen: Date.now(),
-      });
+      await setDoc(
+        doc(db, "users", firebaseUser.uid),
+        {
+          fullName: fullName.trim(),
+          phone: phone.trim(),
+          contactPhone: contactPhone.trim(),
+          birthDate,
+          track,
+          onboardingComplete: true,
+          isOnline: true,
+          lastSeen: Date.now(),
+        },
+        { merge: true }
+      );
       await refreshProfile();
       router.push("/dashboard");
     } catch (err: unknown) {
@@ -128,7 +132,7 @@ export default function AuthPage() {
             </div>
           )}
 
-          {loading ? (
+          {loading || (firebaseUser && (!profile || profile.onboardingComplete || profile.role === "admin")) ? (
             <div className="text-center py-8 font-bold">{t.loading}</div>
           ) : !firebaseUser ? (
             <button
