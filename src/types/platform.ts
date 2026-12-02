@@ -134,5 +134,10 @@ export interface CommunityMessage {
   senderRole: UserRole;
   track?: TrackType;
   text: string;
+  replyToId?: string;
+  replyToName?: string;
+  replyToText?: string;
+  reactions?: Record<string, string[]>;
+  reportedBy?: string[];
   createdAt: number;
 }
