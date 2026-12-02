@@ -135,6 +135,7 @@ export interface CommunityMessage {
   track?: TrackType;
   text: string;
   replyToId?: string;
+  replyToUid?: string;
   replyToName?: string;
   replyToText?: string;
   reactions?: Record<string, string[]>;

@@ -85,6 +85,7 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
         ...(replyTo
           ? {
               replyToId: replyTo.id,
+              replyToUid: replyTo.uid,
               replyToName: replyTo.senderName,
               replyToText: replyTo.text.slice(0, 100),
             }
@@ -160,6 +161,12 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
         ) : (
           messages.map((msg) => {
             const isMine = msg.uid === currentUid;
+            const isReplyToMe =
+              !isMine &&
+              Boolean(
+                msg.replyToUid === currentUid ||
+                  (msg.replyToName && msg.replyToName === profile.fullName)
+              );
             const canDelete = isMine || profile.role === "admin";
             const alreadyReported = msg.reportedBy?.includes(currentUid);
             const reportCount = msg.reportedBy?.length || 0;
@@ -183,8 +190,12 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
                 )}
 
                 <div
-                  className={`max-w-[78%] border-2 border-pixel-black p-3 space-y-2 shadow-[3px_3px_0px_#111] ${
-                    isMine ? "bg-pixel-yellow" : "bg-pixel-white"
+                  className={`max-w-[78%] border-2 p-3 space-y-2 ${
+                    isMine
+                      ? "bg-pixel-yellow border-pixel-black shadow-[3px_3px_0px_#111]"
+                      : isReplyToMe
+                      ? "bg-red-50 border-pixel-crimson shadow-[3px_3px_0px_#DC143C]"
+                      : "bg-pixel-white border-pixel-black shadow-[3px_3px_0px_#111]"
                   }`}
                 >
                   {/* Top Row: Name + Badges + Actions */}
@@ -193,6 +204,11 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
                       <span className="text-xs font-black">
                         {msg.senderName}
                       </span>
+                      {isReplyToMe && (
+                        <span className="bg-pixel-crimson text-pixel-white text-[10px] px-1.5 py-0.5 font-black">
+                          {lang === "ar" ? "رد عليك" : "Replied to you"}
+                        </span>
+                      )}
                       {msg.senderRole === "admin" ? (
                         <span className="bg-pixel-crimson text-pixel-white text-[10px] px-1.5 py-0.5 font-black">
                           ADMIN
