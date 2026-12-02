@@ -23,6 +23,7 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
   const [messages, setMessages] = useState<CommunityMessage[]>([]);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -32,14 +33,20 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
       orderBy("createdAt", "asc"),
       limit(100)
     );
-    const unsub = onSnapshot(q, (snap) => {
-      setMessages(
-        snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<CommunityMessage, "id">),
-        }))
-      );
-    });
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        setMessages(
+          snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<CommunityMessage, "id">),
+          }))
+        );
+      },
+      (err) => {
+        setError(err.message);
+      }
+    );
     return () => unsub();
   }, []);
 
@@ -51,17 +58,22 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
     e.preventDefault();
     if (!db || !text.trim() || sending) return;
     setSending(true);
+    setError("");
     try {
       await addDoc(collection(db, "communityMessages"), {
         uid: profile.uid,
-        senderName: profile.fullName,
+        senderName: profile.fullName || "Student",
         senderPhoto: profile.photoURL || "",
-        senderRole: profile.role,
-        track: profile.track,
+        senderRole: profile.role || "student",
+        track: profile.track || "arabic",
         text: text.trim(),
         createdAt: getNow(),
       });
       setText("");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "Failed to send message"
+      );
     } finally {
       setSending(false);
     }
@@ -160,6 +172,12 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
         )}
         <div ref={bottomRef} />
       </div>
+
+      {error && (
+        <div className="bg-pixel-crimson text-pixel-white px-4 py-2 text-xs font-bold border-b-2 border-pixel-black">
+          {error}
+        </div>
+      )}
 
       {/* Input Bar */}
       <form
