@@ -7,7 +7,7 @@ export const translations = {
     heroBadge: "منصة تعليمية تفاعلية 100%",
     heroTitle: "اتعلّم، طبّق، وافتح المرحلة اللي بعدها!",
     heroSubtitle:
-      "منصة Bunny To Learn بتجمعلك الفيديوهات المحمية، الكويزات الذكية، تسليم المشاريع، والامتحانات المباشرة في رحلة شيقة ومريحة للعين.",
+      "منصة Bunny To Learn بتجمعلك الدروس التفاعلية، الكويزات الذكية، تسليم المشاريع، والامتحانات المباشرة في رحلة شيقة ومريحة للعين.",
     startJourney: "ابدأ رحلتك الآن",
     studentLogin: "دخول الطالب",
     adminLogin: "دخول الأدمن",
@@ -16,9 +16,9 @@ export const translations = {
     feature1Title: "تعلّم تدريجي ذكي",
     feature1Desc:
       "كل محاضرة بتتفتحلك لما تشاهد المحاضرة السابقة بالكامل، تجتاز الكويز بنسبة 80%، وتسلّم الواجب ويتم تصحيحه.",
-    feature2Title: "فيديوهات مشفرة ومحمية",
+    feature2Title: "دروس فيديو تفاعلية",
     feature2Desc:
-      "مشغل فيديو مخصص بعلامة مائية باسمك ورقمك ومنع التحميل والتقديم العشوائي لحماية المحتوى.",
+      "شروحات فيديو واضحة وممتعة خطوة بخطوة مع متابعة دقيقة لنسبة إنجازك في كل محاضرة.",
     feature3Title: "امتحانات مباشرة بعداد وقت",
     feature3Desc:
       "امتحانات جماعية بتتفتح في وقت محدد لكل الطلبة بعداد تنازلي وتصحيح فوري.",
@@ -142,7 +142,7 @@ export const translations = {
     heroBadge: "100% Interactive Learning Platform",
     heroTitle: "Learn, Build, and Unlock the Next Level!",
     heroSubtitle:
-      "Bunny To Learn brings protected video lectures, smart quizzes, project submissions, and live timed exams into one fun, eye-friendly pixel journey.",
+      "Bunny To Learn brings interactive video lessons, smart quizzes, project submissions, and live timed exams into one fun, eye-friendly pixel journey.",
     startJourney: "Start Your Journey",
     studentLogin: "Student Login",
     adminLogin: "Admin Portal",
@@ -151,9 +151,9 @@ export const translations = {
     feature1Title: "Progressive Learning",
     feature1Desc:
       "Each lecture unlocks only after watching the previous video completely, scoring 80%+ on the quiz, and getting your assignment approved.",
-    feature2Title: "Protected Encrypted Videos",
+    feature2Title: "Interactive Video Lessons",
     feature2Desc:
-      "Custom anti-piracy player with dynamic student watermark, download blocking, and anti-skip tracking.",
+      "Clear, engaging step-by-step video lessons with real-time progress tracking for every lecture.",
     feature3Title: "Live Timed Exams",
     feature3Desc:
       "Scheduled exams opened by the admin for all students simultaneously with a live countdown timer.",
