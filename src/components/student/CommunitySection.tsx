@@ -11,6 +11,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  setDoc,
   updateDoc,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
@@ -24,20 +25,47 @@ import {
   Reply,
   Flag,
   X,
+  Users,
 } from "lucide-react";
 
 const getNow = () => Date.now();
 const EMOJI_OPTIONS = ["👍", "❤️", "🔥", "👏", "😂"];
 
+interface PresenceDoc {
+  uid: string;
+  name: string;
+  photoURL?: string;
+  lastActiveAt: number;
+  isTyping?: boolean;
+  typingAt?: number;
+}
+
 export function CommunitySection({ profile }: { profile: UserProfile }) {
   const { lang, t } = useLanguage();
   const [messages, setMessages] = useState<CommunityMessage[]>([]);
+  const [presenceList, setPresenceList] = useState<PresenceDoc[]>([]);
+  const [now, setNow] = useState(0);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [replyTo, setReplyTo] = useState<CommunityMessage | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const lastTypingSentRef = useRef<number>(0);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const currentUid = auth?.currentUser?.uid || profile.uid;
+
+  // Periodic clock for active/typing freshness
+  useEffect(() => {
+    const initId = setTimeout(() => setNow(getNow()), 0);
+    const id = setInterval(() => setNow(getNow()), 5000);
+    return () => {
+      clearTimeout(initId);
+      clearInterval(id);
+    };
+  }, []);
+
+  // Messages listener
   useEffect(() => {
     if (!db) return;
     const q = query(
@@ -64,17 +92,94 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
     return () => unsub();
   }, []);
 
+  // Presence & typing listener + heartbeat
+  useEffect(() => {
+    if (!db || !currentUid) return;
+    const presRef = doc(db, "communityPresence", currentUid);
+
+    const updatePresence = (isTyping: boolean) => {
+      const ts = getNow();
+      setDoc(
+        presRef,
+        {
+          uid: currentUid,
+          name: profile.fullName || "Student",
+          photoURL: profile.photoURL || "",
+          lastActiveAt: ts,
+          isTyping,
+          typingAt: isTyping ? ts : 0,
+        },
+        { merge: true }
+      ).catch(() => {});
+    };
+
+    updatePresence(false);
+    const heartbeat = setInterval(() => updatePresence(false), 20000);
+
+    const unsub = onSnapshot(
+      collection(db, "communityPresence"),
+      (snap) => {
+        setPresenceList(snap.docs.map((d) => d.data() as PresenceDoc));
+      },
+      () => {}
+    );
+
+    return () => {
+      clearInterval(heartbeat);
+      unsub();
+      setDoc(
+        presRef,
+        { isTyping: false, lastActiveAt: 0 },
+        { merge: true }
+      ).catch(() => {});
+    };
+  }, [currentUid, profile.fullName, profile.photoURL]);
+
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length]);
+
+  const setTypingState = (isTyping: boolean) => {
+    if (!db || !currentUid) return;
+    const ts = getNow();
+    setDoc(
+      doc(db, "communityPresence", currentUid),
+      {
+        uid: currentUid,
+        name: profile.fullName || "Student",
+        photoURL: profile.photoURL || "",
+        lastActiveAt: ts,
+        isTyping,
+        typingAt: isTyping ? ts : 0,
+      },
+      { merge: true }
+    ).catch(() => {});
+  };
+
+  const handleInputChange = (val: string) => {
+    setText(val);
+    if (profile.isMuted) return;
+
+    const ts = getNow();
+    if (val.trim() && ts - lastTypingSentRef.current > 2000) {
+      lastTypingSentRef.current = ts;
+      setTypingState(true);
+    }
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    typingTimeoutRef.current = setTimeout(() => {
+      setTypingState(false);
+    }, 3000);
+  };
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!db || !text.trim() || sending) return;
     setSending(true);
     setError("");
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    setTypingState(false);
+
     try {
-      const currentUid = auth?.currentUser?.uid || profile.uid;
       await addDoc(collection(db, "communityMessages"), {
         uid: currentUid,
         senderName: profile.fullName || "Student",
@@ -107,7 +212,6 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
 
   const handleToggleReaction = async (msg: CommunityMessage, emoji: string) => {
     if (!db) return;
-    const currentUid = auth?.currentUser?.uid || profile.uid;
     const currentReactions = { ...(msg.reactions || {}) };
     const list = currentReactions[emoji] || [];
     const updatedList = list.includes(currentUid)
@@ -122,7 +226,6 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
 
   const handleReport = async (msg: CommunityMessage) => {
     if (!db) return;
-    const currentUid = auth?.currentUser?.uid || profile.uid;
     if (msg.reportedBy?.includes(currentUid)) return;
     await updateDoc(doc(db, "communityMessages", msg.id), {
       reportedBy: arrayUnion(currentUid),
@@ -134,20 +237,41 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
     await deleteDoc(doc(db, "communityMessages", msgId));
   };
 
-  const currentUid = auth?.currentUser?.uid || profile.uid;
+  const activeUsers = presenceList.filter(
+    (p) => p.lastActiveAt && now - p.lastActiveAt < 60000
+  );
+  const activeCount = Math.max(1, activeUsers.length);
+
+  const typingUsers = presenceList.filter(
+    (p) =>
+      p.uid !== currentUid &&
+      p.isTyping &&
+      p.typingAt &&
+      now - p.typingAt < 6000
+  );
 
   return (
     <div className="bg-pixel-white pixel-box flex flex-col h-[600px]">
       {/* Header */}
-      <div className="bg-pixel-black text-pixel-white px-5 py-3.5 flex items-center justify-between border-b-4 border-pixel-yellow">
+      <div className="bg-pixel-black text-pixel-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 border-b-4 border-pixel-yellow">
         <div className="flex items-center gap-2.5">
           <MessageSquare className="w-5 h-5 text-pixel-yellow" />
           <h2 className="text-lg font-black">{t.tabCommunity}</h2>
         </div>
-        <span className="bg-pixel-crimson text-pixel-white px-3 py-1 text-xs font-pixel font-bold flex items-center gap-1.5 border border-pixel-white animate-pixel-pulse">
-          <Radio className="w-3.5 h-3.5" />
-          <span>LIVE</span>
-        </span>
+
+        <div className="flex items-center gap-2">
+          <span className="bg-pixel-yellow text-pixel-black px-3 py-1 text-xs font-black flex items-center gap-1.5 border border-pixel-white">
+            <Users className="w-3.5 h-3.5 text-pixel-crimson" />
+            <span>
+              {activeCount} {lang === "ar" ? "نشط الآن" : "Active"}
+            </span>
+          </span>
+
+          <span className="bg-pixel-crimson text-pixel-white px-3 py-1 text-xs font-pixel font-bold flex items-center gap-1.5 border border-pixel-white animate-pixel-pulse">
+            <Radio className="w-3.5 h-3.5" />
+            <span>LIVE</span>
+          </span>
+        </div>
       </div>
 
       {/* Messages Feed */}
@@ -198,7 +322,6 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
                       : "bg-pixel-white border-pixel-black shadow-[3px_3px_0px_#111]"
                   }`}
                 >
-                  {/* Top Row: Name + Badges + Actions */}
                   <div className="flex items-center justify-between gap-3 flex-wrap">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-black">
@@ -274,7 +397,6 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
                     </div>
                   </div>
 
-                  {/* Quoted Reply */}
                   {msg.replyToText && (
                     <div className="bg-pixel-paper border-s-4 border-pixel-crimson px-2.5 py-1.5 text-xs">
                       <span className="font-black text-pixel-crimson block">
@@ -286,12 +408,10 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
                     </div>
                   )}
 
-                  {/* Message Text */}
                   <p className="text-sm font-semibold break-words whitespace-pre-wrap">
                     {msg.text}
                   </p>
 
-                  {/* Emoji Reactions Bar */}
                   <div className="flex flex-wrap items-center gap-1.5 pt-1">
                     {EMOJI_OPTIONS.map((emoji) => {
                       const users = msg.reactions?.[emoji] || [];
@@ -318,6 +438,35 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
             );
           })
         )}
+
+        {/* Live Typing Indicators with Profile Avatar + 3 Bouncing Dots */}
+        {typingUsers.map((tu) => (
+          <div key={tu.uid} className="flex items-center gap-2.5">
+            {tu.photoURL ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={tu.photoURL}
+                alt={tu.name}
+                className="w-8 h-8 border-2 border-pixel-black object-cover shrink-0"
+              />
+            ) : (
+              <div className="w-8 h-8 bg-pixel-yellow border-2 border-pixel-black flex items-center justify-center font-black text-xs shrink-0">
+                {tu.name?.[0] || "B"}
+              </div>
+            )}
+            <div className="bg-pixel-white border-2 border-pixel-black px-3 py-2 shadow-[2px_2px_0px_#111] flex items-center gap-2">
+              <span className="text-xs font-bold text-gray-700">
+                {tu.name}
+              </span>
+              <span className="flex items-center gap-1" aria-label="Typing">
+                <span className="w-1.5 h-1.5 bg-pixel-crimson rounded-full animate-bounce [animation-delay:0ms]" />
+                <span className="w-1.5 h-1.5 bg-pixel-crimson rounded-full animate-bounce [animation-delay:150ms]" />
+                <span className="w-1.5 h-1.5 bg-pixel-crimson rounded-full animate-bounce [animation-delay:300ms]" />
+              </span>
+            </div>
+          </div>
+        ))}
+
         <div ref={bottomRef} />
       </div>
 
@@ -361,7 +510,7 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
           <input
             type="text"
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => handleInputChange(e.target.value)}
             placeholder={
               lang === "ar"
                 ? "اكتب رسالتك أو سؤالك هنا..."
