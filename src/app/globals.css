@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+:root {
+  --pixel-yellow: #ffd600;
+  --pixel-crimson: #dc143c;
+  --pixel-black: #111111;
+  --pixel-white: #ffffff;
+  --pixel-paper: #fffdf5;
+}
+
+@theme inline {
+  --color-pixel-yellow: #ffd600;
+  --color-pixel-crimson: #dc143c;
+  --color-pixel-black: #111111;
+  --color-pixel-white: #ffffff;
+  --color-pixel-paper: #fffdf5;
+  --font-sans: var(--font-cairo), sans-serif;
+  --font-pixel: var(--font-silkscreen), var(--font-cairo), monospace;
+}
+
+body {
+  background-color: var(--pixel-paper);
+  color: var(--pixel-black);
+  font-family: var(--font-cairo), sans-serif;
+  overflow-x: hidden;
+}
+
+.font-pixel {
+  font-family: var(--font-silkscreen), var(--font-cairo), monospace;
+}
+
+.pixel-box {
+  border: 3px solid #111111;
+  box-shadow: 5px 5px 0px #111111;
+}
+
+.pixel-box-sm {
+  border: 2px solid #111111;
+  box-shadow: 3px 3px 0px #111111;
+}
+
+.pixel-box-yellow {
+  border: 3px solid #111111;
+  box-shadow: 5px 5px 0px #ffd600;
+}
+
+.pixel-box-crimson {
+  border: 3px solid #111111;
+  box-shadow: 5px 5px 0px #dc143c;
+}
+
+.pixel-btn {
+  border: 3px solid #111111;
+  box-shadow: 4px 4px 0px #111111;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+  cursor: pointer;
+}
+
+.pixel-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0px #111111;
+}
+
+.pixel-btn:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0px #111111;
+}
+
+.pixel-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pixel-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(17, 17, 17, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 17, 17, 0.05) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+@keyframes bunny-hop {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes pixel-pulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+.animate-bunny-hop {
+  animation: bunny-hop 1.8s steps(4, end) infinite;
+}
+
+.animate-pixel-pulse {
+  animation: pixel-pulse 2s steps(2, end) infinite;
+}

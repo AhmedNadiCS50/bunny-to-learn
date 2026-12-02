@@ -1,0 +1,1135 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  increment,
+  updateDoc,
+} from "firebase/firestore";
+import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
+import { db, isAllowedAdminEmail, storage } from "@/lib/firebase";
+import { useAuth } from "@/context/AuthContext";
+import { useLanguage } from "@/context/LanguageContext";
+import { Navbar } from "@/components/Navbar";
+import { Footer } from "@/components/Footer";
+import {
+  ExamSubmission,
+  Lecture,
+  LectureProgress,
+  LiveExam,
+  QuizQuestion,
+  ResourceItem,
+  SupportTicket,
+  UserProfile,
+} from "@/types/platform";
+import {
+  Users,
+  Video,
+  CheckSquare,
+  Timer,
+  FolderOpen,
+  LifeBuoy,
+  Plus,
+  Trash2,
+  CheckCircle2,
+  XCircle,
+  RefreshCw,
+} from "lucide-react";
+
+type AdminTab =
+  | "students"
+  | "lectures"
+  | "assignments"
+  | "exams"
+  | "resources"
+  | "support";
+
+const getNow = () => Date.now();
+
+export default function AdminDashboardPage() {
+  const { t, lang } = useLanguage();
+  const { profile, loading } = useAuth();
+  const router = useRouter();
+
+  const [tab, setTab] = useState<AdminTab>("students");
+  const [students, setStudents] = useState<UserProfile[]>([]);
+  const [lectures, setLectures] = useState<Lecture[]>([]);
+  const [allProgress, setAllProgress] = useState<LectureProgress[]>([]);
+  const [exams, setExams] = useState<LiveExam[]>([]);
+  const [examSubs, setExamSubs] = useState<ExamSubmission[]>([]);
+  const [resources, setResources] = useState<ResourceItem[]>([]);
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  // Lecture form
+  const [lecOrder, setLecOrder] = useState(1);
+  const [lecTitleAr, setLecTitleAr] = useState("");
+  const [lecTitleEn, setLecTitleEn] = useState("");
+  const [lecDescAr, setLecDescAr] = useState("");
+  const [lecDescEn, setLecDescEn] = useState("");
+  const [lecVideoType, setLecVideoType] = useState<"mp4" | "youtube">("mp4");
+  const [lecVideoUrl, setLecVideoUrl] = useState("");
+  const [uploadPct, setUploadPct] = useState<number | null>(null);
+  const [lecAssignAr, setLecAssignAr] = useState("");
+  const [lecAssignEn, setLecAssignEn] = useState("");
+  const [lecQuiz, setLecQuiz] = useState<QuizQuestion[]>([
+    {
+      id: "q1",
+      questionAr: "",
+      questionEn: "",
+      optionsAr: ["", "", "", ""],
+      optionsEn: ["", "", "", ""],
+      correctIndex: 0,
+    },
+  ]);
+
+  // Live Exam form
+  const [examTitleAr, setExamTitleAr] = useState("");
+  const [examTitleEn, setExamTitleEn] = useState("");
+  const [examStart, setExamStart] = useState("");
+  const [examEnd, setExamEnd] = useState("");
+  const [examDuration, setExamDuration] = useState(30);
+  const [examQuiz, setExamQuiz] = useState<QuizQuestion[]>([
+    {
+      id: "eq1",
+      questionAr: "",
+      questionEn: "",
+      optionsAr: ["", "", "", ""],
+      optionsEn: ["", "", "", ""],
+      correctIndex: 0,
+    },
+  ]);
+
+  // Resource form
+  const [resTitleAr, setResTitleAr] = useState("");
+  const [resTitleEn, setResTitleEn] = useState("");
+  const [resCategory, setResCategory] = useState<"pdf" | "video" | "link" | "sheet">("pdf");
+  const [resUrl, setResUrl] = useState("");
+
+  // Grading & Support state
+  const [gradeInputs, setGradeInputs] = useState<Record<string, { grade: number; feedback: string }>>({});
+  const [replyInputs, setReplyInputs] = useState<Record<string, string>>({});
+
+  const loadAll = useCallback(async () => {
+    if (!db) return;
+    const [uSnap, lSnap, pSnap, eSnap, esSnap, rSnap, tSnap] =
+      await Promise.all([
+        getDocs(collection(db, "users")),
+        getDocs(collection(db, "lectures")),
+        getDocs(collection(db, "progress")),
+        getDocs(collection(db, "liveExams")),
+        getDocs(collection(db, "examSubmissions")),
+        getDocs(collection(db, "resources")),
+        getDocs(collection(db, "supportTickets")),
+      ]);
+
+    setStudents(
+      uSnap.docs
+        .map((d) => d.data() as UserProfile)
+        .filter((u) => u.role !== "admin")
+    );
+    setLectures(
+      lSnap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<Lecture, "id">) }))
+        .sort((a, b) => a.order - b.order)
+    );
+    setAllProgress(pSnap.docs.map((d) => d.data() as LectureProgress));
+    setExams(
+      eSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<LiveExam, "id">) }))
+    );
+    setExamSubs(esSnap.docs.map((d) => d.data() as ExamSubmission));
+    setResources(
+      rSnap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<ResourceItem, "id">),
+      }))
+    );
+    setTickets(
+      tSnap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<SupportTicket, "id">),
+      }))
+    );
+  }, []);
+
+  useEffect(() => {
+    if (!loading) {
+      const verified =
+        typeof window !== "undefined" &&
+        sessionStorage.getItem("bunny_admin_verified") === "true";
+      if (
+        !profile ||
+        profile.role !== "admin" ||
+        !isAllowedAdminEmail(profile.email) ||
+        !verified
+      ) {
+        router.replace("/admin/login");
+      } else {
+        const id = setTimeout(() => {
+          void loadAll();
+        }, 0);
+        return () => clearTimeout(id);
+      }
+    }
+  }, [loading, profile, router, loadAll]);
+
+  const handleMp4Upload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !storage) return;
+    const storageRef = ref(storage, `lectures/${Date.now()}_${file.name}`);
+    const task = uploadBytesResumable(storageRef, file);
+
+    task.on(
+      "state_changed",
+      (snap) => {
+        const pct = Math.round((snap.bytesTransferred / snap.totalBytes) * 100);
+        setUploadPct(pct);
+      },
+      (err) => {
+        alert(err.message);
+        setUploadPct(null);
+      },
+      async () => {
+        const url = await getDownloadURL(task.snapshot.ref);
+        setLecVideoUrl(url);
+        setUploadPct(null);
+      }
+    );
+  };
+
+  const handleCreateLecture = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!db || !lecVideoUrl.trim()) return;
+    await addDoc(collection(db, "lectures"), {
+      order: Number(lecOrder),
+      titleAr: lecTitleAr.trim(),
+      titleEn: lecTitleEn.trim() || lecTitleAr.trim(),
+      descriptionAr: lecDescAr.trim(),
+      descriptionEn: lecDescEn.trim() || lecDescAr.trim(),
+      videoType: lecVideoType,
+      videoUrl: lecVideoUrl.trim(),
+      durationMinutes: 30,
+      assignmentPromptAr: lecAssignAr.trim(),
+      assignmentPromptEn: lecAssignEn.trim() || lecAssignAr.trim(),
+      quiz: lecQuiz.filter((q) => q.questionAr.trim() || q.questionEn.trim()),
+      createdAt: Date.now(),
+    });
+    setLecOrder((prev) => prev + 1);
+    setLecTitleAr("");
+    setLecTitleEn("");
+    setLecDescAr("");
+    setLecDescEn("");
+    setLecVideoUrl("");
+    setLecAssignAr("");
+    setLecAssignEn("");
+    await loadAll();
+  };
+
+  const handleCreateExam = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!db || !examStart || !examEnd) return;
+    await addDoc(collection(db, "liveExams"), {
+      titleAr: examTitleAr.trim(),
+      titleEn: examTitleEn.trim() || examTitleAr.trim(),
+      descriptionAr: "",
+      descriptionEn: "",
+      startsAt: new Date(examStart).getTime(),
+      endsAt: new Date(examEnd).getTime(),
+      durationMinutes: Number(examDuration),
+      questions: examQuiz.filter((q) => q.questionAr.trim() || q.questionEn.trim()),
+      isActive: true,
+      createdAt: Date.now(),
+    });
+    setExamTitleAr("");
+    setExamTitleEn("");
+    await loadAll();
+  };
+
+  const handleAddResource = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!db || !resUrl.trim()) return;
+    await addDoc(collection(db, "resources"), {
+      titleAr: resTitleAr.trim(),
+      titleEn: resTitleEn.trim() || resTitleAr.trim(),
+      category: resCategory,
+      url: resUrl.trim(),
+      createdAt: Date.now(),
+    });
+    setResTitleAr("");
+    setResTitleEn("");
+    setResUrl("");
+    await loadAll();
+  };
+
+  const handleGradeAssignment = async (
+    prog: LectureProgress,
+    status: "approved" | "needs_revision"
+  ) => {
+    if (!db) return;
+    const g = gradeInputs[prog.id] || { grade: 100, feedback: "" };
+    await updateDoc(doc(db, "progress", prog.id), {
+      assignmentStatus: status,
+      adminGrade: Number(g.grade),
+      adminFeedback: g.feedback,
+      updatedAt: getNow(),
+    });
+    if (status === "approved") {
+      await updateDoc(doc(db, "users", prog.uid), {
+        xp: increment(100),
+      }).catch(() => {});
+    }
+    await loadAll();
+  };
+
+  const handleReplyTicket = async (tk: SupportTicket) => {
+    if (!db || !replyInputs[tk.id]?.trim()) return;
+    await updateDoc(doc(db, "supportTickets", tk.id), {
+      adminReply: replyInputs[tk.id].trim(),
+      status: "replied",
+      updatedAt: getNow(),
+    });
+    await loadAll();
+  };
+
+  const [now, setNow] = useState(0);
+
+  useEffect(() => {
+    const initId = setTimeout(() => setNow(Date.now()), 0);
+    const id = setInterval(() => setNow(Date.now()), 15000);
+    return () => {
+      clearTimeout(initId);
+      clearInterval(id);
+    };
+  }, []);
+
+  if (loading || !profile) {
+    return (
+      <div className="min-h-screen flex items-center justify-center font-black">
+        {t.loading}
+      </div>
+    );
+  }
+
+  const isStudentOnline = (s: UserProfile) =>
+    Boolean(s.isOnline && s.lastSeen && now - s.lastSeen < 90000);
+
+  const onlineCount = students.filter(isStudentOnline).length;
+  const pendingAssignments = allProgress.filter(
+    (p) => p.assignmentStatus === "submitted"
+  );
+  const openTickets = tickets.filter((tk) => tk.status === "open");
+
+  const filteredStudents = students.filter(
+    (s) =>
+      s.fullName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      s.phone?.includes(searchQuery) ||
+      s.email?.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const tabs: { key: AdminTab; label: string; icon: React.ElementType }[] = [
+    { key: "students", label: t.adminStudents, icon: Users },
+    { key: "lectures", label: t.adminLectures, icon: Video },
+    { key: "assignments", label: t.adminAssignments, icon: CheckSquare },
+    { key: "exams", label: t.adminExams, icon: Timer },
+    { key: "resources", label: t.adminResources, icon: FolderOpen },
+    { key: "support", label: t.adminSupport, icon: LifeBuoy },
+  ];
+
+  return (
+    <div className="min-h-screen flex flex-col pixel-grid-bg">
+      <Navbar />
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+        <div className="bg-pixel-black text-pixel-white pixel-box-yellow p-5 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-black text-pixel-yellow">
+              {t.adminDashboard}
+            </h1>
+            <p className="text-xs text-gray-300 font-bold" dir="ltr">
+              {profile.email}
+            </p>
+          </div>
+
+          <button
+            onClick={loadAll}
+            className="pixel-btn bg-pixel-yellow text-pixel-black px-4 py-2 text-xs font-black flex items-center gap-2"
+          >
+            <RefreshCw className="w-4 h-4" />
+            <span>{lang === "ar" ? "تحديث البيانات" : "Refresh"}</span>
+          </button>
+        </div>
+
+        {/* Live Stats */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-pixel-white pixel-box p-4">
+            <p className="text-xs font-bold text-gray-600">{t.student}</p>
+            <p className="text-3xl font-pixel font-black">{students.length}</p>
+          </div>
+          <div className="bg-pixel-yellow pixel-box p-4">
+            <p className="text-xs font-bold">{t.onlineNow}</p>
+            <p className="text-3xl font-pixel font-black text-pixel-crimson">
+              {onlineCount}
+            </p>
+          </div>
+          <div className="bg-pixel-white pixel-box p-4">
+            <p className="text-xs font-bold text-gray-600">
+              {t.adminAssignments}
+            </p>
+            <p className="text-3xl font-pixel font-black">
+              {pendingAssignments.length}
+            </p>
+          </div>
+          <div className="bg-pixel-crimson text-pixel-white pixel-box p-4">
+            <p className="text-xs font-bold">{t.adminSupport}</p>
+            <p className="text-3xl font-pixel font-black">{openTickets.length}</p>
+          </div>
+        </div>
+
+        {/* Admin Tabs */}
+        <div className="flex flex-wrap gap-2">
+          {tabs.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.key;
+            return (
+              <button
+                key={item.key}
+                onClick={() => setTab(item.key)}
+                className={`pixel-btn px-4 py-2.5 font-black text-xs sm:text-sm flex items-center gap-2 ${
+                  active
+                    ? "bg-pixel-crimson text-pixel-white"
+                    : "bg-pixel-white text-pixel-black hover:bg-pixel-yellow"
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 1. STUDENTS & LIVE ANALYTICS */}
+        {tab === "students" && (
+          <div className="space-y-4">
+            <input
+              type="text"
+              placeholder={
+                lang === "ar"
+                  ? "ابحث بالاسم أو الهاتف أو الإيميل..."
+                  : "Search by name, phone, or email..."
+              }
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full max-w-md border-2 border-pixel-black bg-pixel-white px-4 py-2.5 font-bold text-sm"
+            />
+
+            <div className="grid md:grid-cols-2 gap-4">
+              {filteredStudents.map((st) => {
+                const stProg = allProgress.filter((p) => p.uid === st.uid);
+                const stExams = examSubs.filter((e) => e.uid === st.uid);
+                const avgWatch = stProg.length
+                  ? Math.round(
+                      stProg.reduce((acc, p) => acc + (p.watchPercent || 0), 0) /
+                        stProg.length
+                    )
+                  : 0;
+                const online = isStudentOnline(st);
+
+                return (
+                  <div
+                    key={st.uid}
+                    className="bg-pixel-white pixel-box p-5 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-lg font-black">{st.fullName}</h3>
+                        <p className="text-xs font-bold text-gray-600" dir="ltr">
+                          {st.email}
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2.5 py-1 text-xs font-black border-2 border-pixel-black ${
+                          online
+                            ? "bg-pixel-yellow text-pixel-black"
+                            : "bg-gray-200 text-gray-700"
+                        }`}
+                      >
+                        ● {online ? t.onlineNow : t.offlineNow}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-xs font-bold bg-pixel-paper border-2 border-pixel-black p-3">
+                      <div>Phone: {st.phone}</div>
+                      <div>Parent: {st.contactPhone}</div>
+                      <div>DOB: {st.birthDate}</div>
+                      <div>
+                        Track:{" "}
+                        {st.track === "arabic" ? t.trackArabic : t.trackLanguages}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 text-center text-xs font-black">
+                      <div className="bg-pixel-yellow border-2 border-pixel-black p-2">
+                        <div>Watch %</div>
+                        <div className="text-base">{avgWatch}%</div>
+                      </div>
+                      <div className="bg-pixel-white border-2 border-pixel-black p-2">
+                        <div>XP</div>
+                        <div className="text-base text-pixel-crimson">
+                          {st.xp || 0}
+                        </div>
+                      </div>
+                      <div className="bg-pixel-white border-2 border-pixel-black p-2">
+                        <div>Exams</div>
+                        <div className="text-base">
+                          {stExams.length
+                            ? `${stExams[stExams.length - 1].percent}%`
+                            : "—"}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* 2. LECTURES MANAGER */}
+        {tab === "lectures" && (
+          <div className="grid lg:grid-cols-12 gap-6">
+            <form
+              onSubmit={handleCreateLecture}
+              className="lg:col-span-6 bg-pixel-white pixel-box p-6 space-y-4"
+            >
+              <h2 className="text-xl font-black flex items-center gap-2">
+                <Plus className="w-5 h-5 text-pixel-crimson" />
+                <span>إضافة محاضرة جديدة / Add Lecture</span>
+              </h2>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="text-xs font-extrabold">Order #</label>
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    value={lecOrder}
+                    onChange={(e) => setLecOrder(Number(e.target.value))}
+                    className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 font-bold"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="text-xs font-extrabold">Video Source</label>
+                  <select
+                    value={lecVideoType}
+                    onChange={(e) =>
+                      setLecVideoType(e.target.value as "mp4" | "youtube")
+                    }
+                    className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 font-bold"
+                  >
+                    <option value="mp4">MP4 (Upload / Direct URL)</option>
+                    <option value="youtube">YouTube Unlisted</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  required
+                  placeholder="عنوان المحاضرة (عربي)"
+                  value={lecTitleAr}
+                  onChange={(e) => setLecTitleAr(e.target.value)}
+                  className="border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+                />
+                <input
+                  type="text"
+                  placeholder="Lecture Title (English)"
+                  value={lecTitleEn}
+                  onChange={(e) => setLecTitleEn(e.target.value)}
+                  className="border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+                />
+              </div>
+
+              <textarea
+                rows={2}
+                placeholder="وصف المحاضرة (عربي)"
+                value={lecDescAr}
+                onChange={(e) => setLecDescAr(e.target.value)}
+                className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+              />
+
+              {lecVideoType === "mp4" && (
+                <div className="bg-pixel-paper border-2 border-pixel-black p-3 space-y-2">
+                  <label className="block text-xs font-black">
+                    رفع فيديو MP4 من جهازك (Firebase Storage):
+                  </label>
+                  <input
+                    type="file"
+                    accept="video/mp4,video/*"
+                    onChange={handleMp4Upload}
+                    className="text-xs font-bold"
+                  />
+                  {uploadPct !== null && (
+                    <div className="text-xs font-black text-pixel-crimson">
+                      Uploading: {uploadPct}%
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <input
+                type="url"
+                required
+                dir="ltr"
+                placeholder="Video URL (auto-filled after upload or paste link)"
+                value={lecVideoUrl}
+                onChange={(e) => setLecVideoUrl(e.target.value)}
+                className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+              />
+
+              <input
+                type="text"
+                required
+                placeholder="مطلوب الواجب / Assignment Prompt (AR)"
+                value={lecAssignAr}
+                onChange={(e) => setLecAssignAr(e.target.value)}
+                className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+              />
+
+              {/* Quiz Question Builder */}
+              <div className="border-t-2 border-pixel-black pt-3 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-black text-sm">
+                    Quiz Questions ({lecQuiz.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLecQuiz((prev) => [
+                        ...prev,
+                        {
+                          id: `q${prev.length + 1}`,
+                          questionAr: "",
+                          questionEn: "",
+                          optionsAr: ["", "", "", ""],
+                          optionsEn: ["", "", "", ""],
+                          correctIndex: 0,
+                        },
+                      ])
+                    }
+                    className="pixel-btn bg-pixel-yellow px-3 py-1 text-xs font-black"
+                  >
+                    + Question
+                  </button>
+                </div>
+
+                {lecQuiz.map((q, qIdx) => (
+                  <div
+                    key={q.id}
+                    className="bg-pixel-paper border-2 border-pixel-black p-3 space-y-2"
+                  >
+                    <input
+                      type="text"
+                      placeholder={`سؤال ${qIdx + 1}`}
+                      value={q.questionAr}
+                      onChange={(e) => {
+                        const next = [...lecQuiz];
+                        next[qIdx].questionAr = e.target.value;
+                        next[qIdx].questionEn = e.target.value;
+                        setLecQuiz(next);
+                      }}
+                      className="w-full border border-pixel-black bg-pixel-white px-2 py-1 text-xs font-bold"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      {q.optionsAr.map((opt, oIdx) => (
+                        <input
+                          key={oIdx}
+                          type="text"
+                          placeholder={`Option ${oIdx + 1}`}
+                          value={opt}
+                          onChange={(e) => {
+                            const next = [...lecQuiz];
+                            next[qIdx].optionsAr[oIdx] = e.target.value;
+                            next[qIdx].optionsEn[oIdx] = e.target.value;
+                            setLecQuiz(next);
+                          }}
+                          className="border border-pixel-black bg-pixel-white px-2 py-1 text-xs"
+                        />
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-2 text-xs font-bold">
+                      <span>Correct Option #:</span>
+                      <select
+                        value={q.correctIndex}
+                        onChange={(e) => {
+                          const next = [...lecQuiz];
+                          next[qIdx].correctIndex = Number(e.target.value);
+                          setLecQuiz(next);
+                        }}
+                        className="border border-pixel-black bg-pixel-white px-2 py-1"
+                      >
+                        <option value={0}>1</option>
+                        <option value={1}>2</option>
+                        <option value={2}>3</option>
+                        <option value={3}>4</option>
+                      </select>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="submit"
+                className="w-full pixel-btn bg-pixel-crimson text-pixel-white py-3 font-black"
+              >
+                حفظ ونشر المحاضرة / Publish Lecture
+              </button>
+            </form>
+
+            <div className="lg:col-span-6 space-y-3">
+              <h3 className="font-black text-lg">
+                المحاضرات الحالية ({lectures.length})
+              </h3>
+              {lectures.map((lec) => (
+                <div
+                  key={lec.id}
+                  className="bg-pixel-white pixel-box p-4 flex items-center justify-between gap-3"
+                >
+                  <div>
+                    <span className="bg-pixel-yellow border border-pixel-black px-2 py-0.5 text-xs font-black mr-2">
+                      #{lec.order}
+                    </span>
+                    <span className="font-black">{lec.titleAr}</span>
+                    <p className="text-xs text-gray-600 font-bold mt-1">
+                      Quiz: {lec.quiz.length} Qs • {lec.videoType.toUpperCase()}
+                    </p>
+                  </div>
+                  <button
+                    onClick={async () => {
+                      if (!db) return;
+                      await deleteDoc(doc(db, "lectures", lec.id));
+                      await loadAll();
+                    }}
+                    className="pixel-btn bg-pixel-crimson text-pixel-white p-2"
+                    aria-label="Delete Lecture"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 3. ASSIGNMENTS GRADING */}
+        {tab === "assignments" && (
+          <div className="space-y-4">
+            <h2 className="text-xl font-black">{t.adminAssignments}</h2>
+            {allProgress.filter((p) => p.assignmentStatus !== "pending_submission")
+              .length === 0 ? (
+              <div className="bg-pixel-white pixel-box p-8 text-center font-bold">
+                لا توجد واجبات مسلمة بعد.
+              </div>
+            ) : (
+              allProgress
+                .filter((p) => p.assignmentStatus !== "pending_submission")
+                .map((prog) => {
+                  const st = students.find((s) => s.uid === prog.uid);
+                  const lec = lectures.find((l) => l.id === prog.lectureId);
+                  return (
+                    <div
+                      key={prog.id}
+                      className="bg-pixel-white pixel-box p-5 space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h3 className="font-black text-lg">
+                            {st?.fullName || prog.uid} —{" "}
+                            <span className="text-pixel-crimson">
+                              {lec?.titleAr || `Lecture #${prog.lectureOrder}`}
+                            </span>
+                          </h3>
+                          <p className="text-xs font-bold text-gray-600">
+                            Status: {prog.assignmentStatus}
+                          </p>
+                        </div>
+
+                        {prog.assignmentUrl && (
+                          <a
+                            href={prog.assignmentUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="pixel-btn bg-pixel-yellow px-3 py-1.5 text-xs font-black"
+                          >
+                            فتح رابط المشروع / Open Link
+                          </a>
+                        )}
+                        {prog.assignmentFileData && (
+                          <a
+                            href={prog.assignmentFileData}
+                            download={prog.assignmentFileName || "assignment"}
+                            className="pixel-btn bg-pixel-black text-pixel-yellow px-3 py-1.5 text-xs font-black"
+                          >
+                            تحميل الملف ({prog.assignmentFileName})
+                          </a>
+                        )}
+                      </div>
+
+                      {prog.assignmentNotes && (
+                        <p className="text-sm bg-pixel-paper border-2 border-pixel-black p-2.5 font-semibold">
+                          {prog.assignmentNotes}
+                        </p>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-3">
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          placeholder="Grade (0-100)"
+                          defaultValue={prog.adminGrade ?? 100}
+                          onChange={(e) =>
+                            setGradeInputs((prev) => ({
+                              ...prev,
+                              [prog.id]: {
+                                grade: Number(e.target.value),
+                                feedback: prev[prog.id]?.feedback || "",
+                              },
+                            }))
+                          }
+                          className="w-28 border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+                        />
+                        <input
+                          type="text"
+                          placeholder="ملاحظات للطالب / Feedback"
+                          defaultValue={prog.adminFeedback || ""}
+                          onChange={(e) =>
+                            setGradeInputs((prev) => ({
+                              ...prev,
+                              [prog.id]: {
+                                grade: prev[prog.id]?.grade ?? 100,
+                                feedback: e.target.value,
+                              },
+                            }))
+                          }
+                          className="flex-1 min-w-[200px] border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+                        />
+                        <button
+                          onClick={() => handleGradeAssignment(prog, "approved")}
+                          className="pixel-btn bg-pixel-yellow px-4 py-2 text-xs font-black flex items-center gap-1.5"
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>موافقة وفتح التالي / Approve</span>
+                        </button>
+                        <button
+                          onClick={() =>
+                            handleGradeAssignment(prog, "needs_revision")
+                          }
+                          className="pixel-btn bg-pixel-crimson text-pixel-white px-4 py-2 text-xs font-black flex items-center gap-1.5"
+                        >
+                          <XCircle className="w-4 h-4" />
+                          <span>يحتاج تعديل / Revision</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+            )}
+          </div>
+        )}
+
+        {/* 4. LIVE EXAMS MANAGER */}
+        {tab === "exams" && (
+          <div className="grid lg:grid-cols-12 gap-6">
+            <form
+              onSubmit={handleCreateExam}
+              className="lg:col-span-6 bg-pixel-white pixel-box p-6 space-y-4"
+            >
+              <h2 className="text-xl font-black">
+                إنشاء امتحان مباشر / Schedule Live Exam
+              </h2>
+              <input
+                type="text"
+                required
+                placeholder="اسم الامتحان (عربي)"
+                value={examTitleAr}
+                onChange={(e) => setExamTitleAr(e.target.value)}
+                className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+              />
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-extrabold">Starts At</label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={examStart}
+                    onChange={(e) => setExamStart(e.target.value)}
+                    className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-extrabold">Ends At</label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={examEnd}
+                    onChange={(e) => setExamEnd(e.target.value)}
+                    className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-xs font-bold"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-extrabold">
+                  Duration (Minutes)
+                </label>
+                <input
+                  type="number"
+                  min={5}
+                  value={examDuration}
+                  onChange={(e) => setExamDuration(Number(e.target.value))}
+                  className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+                />
+              </div>
+
+              {examQuiz.map((q, qIdx) => (
+                <div
+                  key={q.id}
+                  className="bg-pixel-paper border-2 border-pixel-black p-3 space-y-2"
+                >
+                  <input
+                    type="text"
+                    placeholder={`سؤال ${qIdx + 1}`}
+                    value={q.questionAr}
+                    onChange={(e) => {
+                      const next = [...examQuiz];
+                      next[qIdx].questionAr = e.target.value;
+                      next[qIdx].questionEn = e.target.value;
+                      setExamQuiz(next);
+                    }}
+                    className="w-full border border-pixel-black bg-pixel-white px-2 py-1 text-xs font-bold"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    {q.optionsAr.map((opt, oIdx) => (
+                      <input
+                        key={oIdx}
+                        type="text"
+                        placeholder={`Option ${oIdx + 1}`}
+                        value={opt}
+                        onChange={(e) => {
+                          const next = [...examQuiz];
+                          next[qIdx].optionsAr[oIdx] = e.target.value;
+                          next[qIdx].optionsEn[oIdx] = e.target.value;
+                          setExamQuiz(next);
+                        }}
+                        className="border border-pixel-black bg-pixel-white px-2 py-1 text-xs"
+                      />
+                    ))}
+                  </div>
+                  <select
+                    value={q.correctIndex}
+                    onChange={(e) => {
+                      const next = [...examQuiz];
+                      next[qIdx].correctIndex = Number(e.target.value);
+                      setExamQuiz(next);
+                    }}
+                    className="border border-pixel-black bg-pixel-white px-2 py-1 text-xs font-bold"
+                  >
+                    <option value={0}>Correct: 1</option>
+                    <option value={1}>Correct: 2</option>
+                    <option value={2}>Correct: 3</option>
+                    <option value={3}>Correct: 4</option>
+                  </select>
+                </div>
+              ))}
+
+              <button
+                type="button"
+                onClick={() =>
+                  setExamQuiz((prev) => [
+                    ...prev,
+                    {
+                      id: `eq${prev.length + 1}`,
+                      questionAr: "",
+                      questionEn: "",
+                      optionsAr: ["", "", "", ""],
+                      optionsEn: ["", "", "", ""],
+                      correctIndex: 0,
+                    },
+                  ])
+                }
+                className="pixel-btn bg-pixel-yellow px-3 py-1.5 text-xs font-black"
+              >
+                + Add Question
+              </button>
+
+              <button
+                type="submit"
+                className="w-full pixel-btn bg-pixel-crimson text-pixel-white py-3 font-black"
+              >
+                جدولة الامتحان / Schedule Exam
+              </button>
+            </form>
+
+            <div className="lg:col-span-6 space-y-3">
+              <h3 className="font-black text-lg">
+                الامتحانات ({exams.length})
+              </h3>
+              {exams.map((ex) => (
+                <div
+                  key={ex.id}
+                  className="bg-pixel-white pixel-box p-4 flex items-center justify-between"
+                >
+                  <div>
+                    <h4 className="font-black">{ex.titleAr}</h4>
+                    <p className="text-xs font-bold text-gray-600">
+                      {ex.questions.length} Qs • {ex.durationMinutes} min
+                    </p>
+                  </div>
+                  <button
+                    onClick={async () => {
+                      if (!db) return;
+                      await deleteDoc(doc(db, "liveExams", ex.id));
+                      await loadAll();
+                    }}
+                    className="pixel-btn bg-pixel-crimson text-pixel-white p-2"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 5. RESOURCES MANAGER */}
+        {tab === "resources" && (
+          <div className="grid lg:grid-cols-12 gap-6">
+            <form
+              onSubmit={handleAddResource}
+              className="lg:col-span-5 bg-pixel-white pixel-box p-6 space-y-4"
+            >
+              <h2 className="text-xl font-black">إضافة مصدر / Add Resource</h2>
+              <input
+                type="text"
+                required
+                placeholder="عنوان المصدر (عربي)"
+                value={resTitleAr}
+                onChange={(e) => setResTitleAr(e.target.value)}
+                className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+              />
+              <select
+                value={resCategory}
+                onChange={(e) =>
+                  setResCategory(
+                    e.target.value as "pdf" | "video" | "link" | "sheet"
+                  )
+                }
+                className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+              >
+                <option value="pdf">PDF</option>
+                <option value="sheet">Sheet / Summary</option>
+                <option value="video">Video</option>
+                <option value="link">Link</option>
+              </select>
+              <input
+                type="url"
+                required
+                dir="ltr"
+                placeholder="https://..."
+                value={resUrl}
+                onChange={(e) => setResUrl(e.target.value)}
+                className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+              />
+              <button
+                type="submit"
+                className="w-full pixel-btn bg-pixel-yellow py-3 font-black"
+              >
+                إضافة المصدر
+              </button>
+            </form>
+
+            <div className="lg:col-span-7 space-y-3">
+              {resources.map((r) => (
+                <div
+                  key={r.id}
+                  className="bg-pixel-white pixel-box p-4 flex items-center justify-between"
+                >
+                  <div>
+                    <span className="bg-pixel-yellow border border-pixel-black px-2 py-0.5 text-xs font-black mr-2 uppercase">
+                      {r.category}
+                    </span>
+                    <span className="font-black">{r.titleAr}</span>
+                  </div>
+                  <button
+                    onClick={async () => {
+                      if (!db) return;
+                      await deleteDoc(doc(db, "resources", r.id));
+                      await loadAll();
+                    }}
+                    className="pixel-btn bg-pixel-crimson text-pixel-white p-2"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 6. SUPPORT TICKETS */}
+        {tab === "support" && (
+          <div className="space-y-4">
+            <h2 className="text-xl font-black">{t.adminSupport}</h2>
+            {tickets.map((tk) => (
+              <div
+                key={tk.id}
+                className="bg-pixel-white pixel-box p-5 space-y-3"
+              >
+                <div className="flex items-center justify-between">
+                  <h3 className="font-black">
+                    {tk.subject} —{" "}
+                    <span className="text-pixel-crimson">
+                      {tk.studentName} ({tk.studentPhone})
+                    </span>
+                  </h3>
+                  <span className="bg-pixel-yellow border border-pixel-black px-2 py-0.5 text-xs font-black">
+                    {tk.status}
+                  </span>
+                </div>
+                <p className="text-sm font-semibold">{tk.message}</p>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="اكتب ردك للطالب..."
+                    defaultValue={tk.adminReply || ""}
+                    onChange={(e) =>
+                      setReplyInputs((prev) => ({
+                        ...prev,
+                        [tk.id]: e.target.value,
+                      }))
+                    }
+                    className="flex-1 border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+                  />
+                  <button
+                    onClick={() => handleReplyTicket(tk)}
+                    className="pixel-btn bg-pixel-black text-pixel-yellow px-4 py-2 text-xs font-black"
+                  >
+                    إرسال الرد
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </main>
+
+      <Footer />
+    </div>
+  );
+}

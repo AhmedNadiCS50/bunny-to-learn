@@ -1,0 +1,252 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { collection, getDocs, query, where } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { useAuth } from "@/context/AuthContext";
+import { useLanguage } from "@/context/LanguageContext";
+import { Navbar } from "@/components/Navbar";
+import { Footer } from "@/components/Footer";
+import { CourseSection } from "@/components/student/CourseSection";
+import { LiveExamsSection } from "@/components/student/LiveExamsSection";
+import { ResourcesSection } from "@/components/student/ResourcesSection";
+import { SupportSection } from "@/components/student/SupportSection";
+import { LeaderboardSection } from "@/components/student/LeaderboardSection";
+import { ProfileSection } from "@/components/student/ProfileSection";
+import {
+  ExamSubmission,
+  Lecture,
+  LectureProgress,
+  LiveExam,
+  ResourceItem,
+  SupportTicket,
+  UserProfile,
+} from "@/types/platform";
+import {
+  BookOpen,
+  Timer,
+  FolderOpen,
+  LifeBuoy,
+  Trophy,
+  User,
+  Sparkles,
+} from "lucide-react";
+
+type TabKey =
+  | "course"
+  | "exams"
+  | "resources"
+  | "support"
+  | "leaderboard"
+  | "profile";
+
+export default function StudentDashboardPage() {
+  const { t } = useLanguage();
+  const { profile, loading, refreshProfile } = useAuth();
+  const router = useRouter();
+
+  const [tab, setTab] = useState<TabKey>("course");
+  const [lectures, setLectures] = useState<Lecture[]>([]);
+  const [progressMap, setProgressMap] = useState<Record<string, LectureProgress>>({});
+  const [exams, setExams] = useState<LiveExam[]>([]);
+  const [submissions, setSubmissions] = useState<Record<string, ExamSubmission>>({});
+  const [resources, setResources] = useState<ResourceItem[]>([]);
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [students, setStudents] = useState<UserProfile[]>([]);
+
+  const loadData = useCallback(async () => {
+    if (!db || !profile) return;
+
+    const [lecSnap, progSnap, examSnap, subSnap, resSnap, tkSnap, usrSnap] =
+      await Promise.all([
+        getDocs(collection(db, "lectures")),
+        getDocs(query(collection(db, "progress"), where("uid", "==", profile.uid))),
+        getDocs(collection(db, "liveExams")),
+        getDocs(
+          query(collection(db, "examSubmissions"), where("uid", "==", profile.uid))
+        ),
+        getDocs(collection(db, "resources")),
+        getDocs(
+          query(collection(db, "supportTickets"), where("uid", "==", profile.uid))
+        ),
+        getDocs(collection(db, "users")),
+      ]);
+
+    setLectures(
+      lecSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Lecture, "id">) }))
+    );
+
+    const pMap: Record<string, LectureProgress> = {};
+    progSnap.docs.forEach((d) => {
+      const p = d.data() as LectureProgress;
+      pMap[p.lectureId] = p;
+    });
+    setProgressMap(pMap);
+
+    setExams(
+      examSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<LiveExam, "id">) }))
+    );
+
+    const sMap: Record<string, ExamSubmission> = {};
+    subSnap.docs.forEach((d) => {
+      const s = d.data() as ExamSubmission;
+      sMap[s.examId] = s;
+    });
+    setSubmissions(sMap);
+
+    setResources(
+      resSnap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<ResourceItem, "id">),
+      }))
+    );
+
+    setTickets(
+      tkSnap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<SupportTicket, "id">),
+      }))
+    );
+
+    setStudents(usrSnap.docs.map((d) => d.data() as UserProfile));
+  }, [profile]);
+
+  useEffect(() => {
+    if (!loading) {
+      if (!profile) {
+        router.replace("/auth");
+      } else if (!profile.onboardingComplete) {
+        router.replace("/auth");
+      } else {
+        const id = setTimeout(() => {
+          void loadData();
+        }, 0);
+        return () => clearTimeout(id);
+      }
+    }
+  }, [loading, profile, router, loadData]);
+
+  if (loading || !profile) {
+    return (
+      <div className="min-h-screen flex items-center justify-center font-black text-xl">
+        {t.loading}
+      </div>
+    );
+  }
+
+  const tabs: { key: TabKey; label: string; icon: React.ElementType }[] = [
+    { key: "course", label: t.tabCourse, icon: BookOpen },
+    { key: "exams", label: t.tabExams, icon: Timer },
+    { key: "resources", label: t.tabResources, icon: FolderOpen },
+    { key: "support", label: t.tabSupport, icon: LifeBuoy },
+    { key: "leaderboard", label: t.tabLeaderboard, icon: Trophy },
+    { key: "profile", label: t.tabProfile, icon: User },
+  ];
+
+  return (
+    <div className="min-h-screen flex flex-col pixel-grid-bg">
+      <Navbar />
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+        {/* Welcome Banner */}
+        <div className="bg-pixel-yellow pixel-box p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            {profile.photoURL ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={profile.photoURL}
+                alt={profile.fullName}
+                className="w-12 h-12 border-2 border-pixel-black object-cover"
+              />
+            ) : (
+              <div className="w-12 h-12 bg-pixel-crimson text-pixel-white border-2 border-pixel-black flex items-center justify-center font-black text-lg">
+                {profile.fullName?.[0] || "B"}
+              </div>
+            )}
+            <div>
+              <h1 className="text-lg sm:text-2xl font-black">
+                {profile.fullName}
+              </h1>
+              <p className="text-xs font-bold text-pixel-black/80">
+                {profile.track === "arabic" ? t.trackArabic : t.trackLanguages}
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-pixel-black text-pixel-yellow px-4 py-2 border-2 border-pixel-white font-pixel text-sm flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-pixel-crimson" />
+            <span>{profile.xp || 0} XP</span>
+          </div>
+        </div>
+
+        {/* 6 Navigation Tabs */}
+        <div className="flex flex-wrap gap-2.5">
+          {tabs.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.key;
+            return (
+              <button
+                key={item.key}
+                onClick={() => setTab(item.key)}
+                className={`pixel-btn px-4 py-2.5 font-black text-xs sm:text-sm flex items-center gap-2 ${
+                  active
+                    ? "bg-pixel-crimson text-pixel-white"
+                    : "bg-pixel-white text-pixel-black hover:bg-pixel-yellow"
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Active Section */}
+        {tab === "course" && (
+          <CourseSection
+            profile={profile}
+            lectures={lectures}
+            progressMap={progressMap}
+            onRefresh={async () => {
+              await refreshProfile();
+              await loadData();
+            }}
+          />
+        )}
+
+        {tab === "exams" && (
+          <LiveExamsSection
+            profile={profile}
+            exams={exams}
+            submissions={submissions}
+            onRefresh={async () => {
+              await refreshProfile();
+              await loadData();
+            }}
+          />
+        )}
+
+        {tab === "resources" && <ResourcesSection resources={resources} />}
+
+        {tab === "support" && (
+          <SupportSection
+            profile={profile}
+            tickets={tickets}
+            onRefresh={loadData}
+          />
+        )}
+
+        {tab === "leaderboard" && (
+          <LeaderboardSection students={students} currentUid={profile.uid} />
+        )}
+
+        {tab === "profile" && (
+          <ProfileSection profile={profile} onRefresh={refreshProfile} />
+        )}
+      </main>
+
+      <Footer />
+    </div>
+  );
+}
