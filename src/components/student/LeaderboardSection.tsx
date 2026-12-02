@@ -24,7 +24,7 @@ export function LeaderboardSection({
         <span>{t.leaderboardTitle}</span>
       </h2>
 
-      <div className="bg-pixel-white pixel-box overflow-hidden">
+      <div className="bg-pixel-white pixel-box overflow-x-auto">
         <table className="w-full text-start border-collapse">
           <thead className="bg-pixel-black text-pixel-yellow text-xs sm:text-sm">
             <tr>

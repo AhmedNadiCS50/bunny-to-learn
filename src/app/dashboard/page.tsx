@@ -225,8 +225,8 @@ export default function StudentDashboardPage() {
           </div>
         </div>
 
-        {/* 6 Navigation Tabs */}
-        <div className="flex flex-wrap gap-2.5">
+        {/* 7 Navigation Tabs - Swipeable on Mobile, Wrapped on Tablet/Desktop */}
+        <div className="flex overflow-x-auto pb-2 sm:pb-0 sm:flex-wrap gap-2">
           {tabs.map((item) => {
             const Icon = item.icon;
             const active = tab === item.key;
@@ -234,7 +234,7 @@ export default function StudentDashboardPage() {
               <button
                 key={item.key}
                 onClick={() => setTab(item.key)}
-                className={`pixel-btn px-4 py-2.5 font-black text-xs sm:text-sm flex items-center gap-2 ${
+                className={`pixel-btn shrink-0 whitespace-nowrap px-3.5 sm:px-4 py-2 sm:py-2.5 font-black text-xs sm:text-sm flex items-center gap-2 ${
                   active
                     ? "bg-pixel-crimson text-pixel-white"
                     : "bg-pixel-white text-pixel-black hover:bg-pixel-yellow"

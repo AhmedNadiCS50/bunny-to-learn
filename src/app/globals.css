@@ -18,11 +18,13 @@
   --font-pixel: var(--font-silkscreen), var(--font-cairo), monospace;
 }
 
+html,
 body {
   background-color: var(--pixel-paper);
   color: var(--pixel-black);
   font-family: var(--font-cairo), sans-serif;
   overflow-x: hidden;
+  max-width: 100vw;
 }
 
 .font-pixel {

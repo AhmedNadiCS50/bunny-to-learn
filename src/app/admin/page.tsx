@@ -448,7 +448,7 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Admin Tabs */}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex overflow-x-auto pb-2 lg:pb-0 lg:flex-wrap gap-2">
           {tabs.map((item) => {
             const Icon = item.icon;
             const active = tab === item.key;
@@ -456,7 +456,7 @@ export default function AdminDashboardPage() {
               <button
                 key={item.key}
                 onClick={() => setTab(item.key)}
-                className={`pixel-btn px-4 py-2.5 font-black text-xs sm:text-sm flex items-center gap-2 ${
+                className={`pixel-btn shrink-0 whitespace-nowrap px-3.5 sm:px-4 py-2 sm:py-2.5 font-black text-xs sm:text-sm flex items-center gap-2 ${
                   active
                     ? "bg-pixel-crimson text-pixel-white"
                     : "bg-pixel-white text-pixel-black hover:bg-pixel-yellow"
@@ -918,7 +918,7 @@ export default function AdminDashboardPage() {
                               },
                             }))
                           }
-                          className="flex-1 min-w-[200px] border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+                          className="w-full sm:w-auto sm:flex-1 sm:min-w-[200px] border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
                         />
                         <button
                           onClick={() => handleGradeAssignment(prog, "approved")}

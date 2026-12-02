@@ -240,7 +240,7 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
   );
 
   return (
-    <div className="bg-pixel-white pixel-box flex flex-col h-[600px]">
+    <div className="bg-pixel-white pixel-box flex flex-col h-[72vh] min-h-[440px] max-h-[650px]">
       {/* Header */}
       <div className="bg-pixel-black text-pixel-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 border-b-4 border-pixel-yellow">
         <div className="flex items-center gap-2.5">
@@ -303,7 +303,7 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
                 )}
 
                 <div
-                  className={`max-w-[78%] border-2 p-3 space-y-2 ${
+                  className={`max-w-[88%] sm:max-w-[78%] border-2 p-2.5 sm:p-3 space-y-2 ${
                     isMine
                       ? "bg-pixel-yellow border-pixel-black shadow-[3px_3px_0px_#111]"
                       : isReplyToMe
@@ -506,12 +506,12 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
                 ? "اكتب رسالتك أو سؤالك هنا..."
                 : "Write your message or question..."
             }
-            className="flex-1 border-2 border-pixel-black bg-pixel-paper px-3 py-2.5 text-sm font-semibold focus:outline-none focus:bg-pixel-white"
+            className="min-w-0 flex-1 border-2 border-pixel-black bg-pixel-paper px-3 py-2.5 text-sm font-semibold focus:outline-none focus:bg-pixel-white"
           />
           <button
             type="submit"
             disabled={sending || !text.trim()}
-            className="pixel-btn bg-pixel-crimson text-pixel-white hover:bg-pixel-black px-5 py-2.5 font-black text-sm flex items-center gap-1.5"
+            className="pixel-btn shrink-0 bg-pixel-crimson text-pixel-white hover:bg-pixel-black px-3.5 sm:px-5 py-2.5 font-black text-xs sm:text-sm flex items-center gap-1.5"
           >
             <Send className="w-4 h-4" />
             <span>{lang === "ar" ? "إرسال" : "Send"}</span>
