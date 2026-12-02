@@ -117,7 +117,7 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length]);
+  }, [messages.length, usersList]);
 
   const setTypingState = (isTyping: boolean) => {
     if (!db || !currentUid) return;
@@ -130,22 +130,28 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
     }).catch(() => {});
   };
 
-  const handleInputChange = (val: string) => {
-    setText(val);
+  const triggerTyping = () => {
     if (profile.isMuted) return;
-
     const ts = getNow();
-    if (val.trim() && ts - lastTypingSentRef.current > 1500) {
+    if (ts - lastTypingSentRef.current > 1200) {
       lastTypingSentRef.current = ts;
       setTypingState(true);
-    } else if (!val.trim()) {
-      setTypingState(false);
     }
-
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     typingTimeoutRef.current = setTimeout(() => {
       setTypingState(false);
     }, 3000);
+  };
+
+  const handleInputChange = (val: string) => {
+    setText(val);
+    if (profile.isMuted) return;
+    if (val.trim()) {
+      triggerTyping();
+    } else {
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      setTypingState(false);
+    }
   };
 
   const handleSend = async (e: React.FormEvent) => {
@@ -421,29 +427,29 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
           })
         )}
 
-        {/* Live Typing Indicators with Profile Avatar + 3 Bouncing Dots */}
+        {/* WhatsApp-style Live Typing Bubble with Profile Avatar + 3 Bouncing Dots */}
         {typingUsers.map((tu) => (
-          <div key={tu.uid} className="flex items-center gap-2.5">
+          <div key={tu.uid} className="flex items-end gap-2.5">
             {tu.photoURL ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={tu.photoURL}
                 alt={tu.fullName}
-                className="w-8 h-8 border-2 border-pixel-black object-cover shrink-0"
+                className="w-9 h-9 border-2 border-pixel-black object-cover shrink-0"
               />
             ) : (
-              <div className="w-8 h-8 bg-pixel-yellow border-2 border-pixel-black flex items-center justify-center font-black text-xs shrink-0">
+              <div className="w-9 h-9 bg-pixel-yellow border-2 border-pixel-black flex items-center justify-center font-black text-xs shrink-0">
                 {tu.fullName?.[0] || "B"}
               </div>
             )}
-            <div className="bg-pixel-white border-2 border-pixel-black px-3 py-2 shadow-[2px_2px_0px_#111] flex items-center gap-2">
-              <span className="text-xs font-bold text-gray-700">
+            <div className="bg-pixel-white border-2 border-pixel-black px-4 py-3 shadow-[3px_3px_0px_#111] flex flex-col gap-1">
+              <span className="text-[10px] font-black text-pixel-crimson leading-none">
                 {tu.fullName}
               </span>
-              <span className="flex items-center gap-1" aria-label="Typing">
-                <span className="w-1.5 h-1.5 bg-pixel-crimson rounded-full animate-bounce [animation-delay:0ms]" />
-                <span className="w-1.5 h-1.5 bg-pixel-crimson rounded-full animate-bounce [animation-delay:150ms]" />
-                <span className="w-1.5 h-1.5 bg-pixel-crimson rounded-full animate-bounce [animation-delay:300ms]" />
+              <span className="flex items-center gap-1.5 py-0.5" aria-label="Typing">
+                <span className="w-2 h-2 bg-pixel-black rounded-full animate-bounce [animation-delay:0ms]" />
+                <span className="w-2 h-2 bg-pixel-crimson rounded-full animate-bounce [animation-delay:150ms]" />
+                <span className="w-2 h-2 bg-pixel-black rounded-full animate-bounce [animation-delay:300ms]" />
               </span>
             </div>
           </div>
@@ -492,6 +498,7 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
           <input
             type="text"
             value={text}
+            onKeyDown={triggerTyping}
             onChange={(e) => handleInputChange(e.target.value)}
             placeholder={
               lang === "ar"
