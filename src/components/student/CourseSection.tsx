@@ -339,6 +339,37 @@ export function CourseSection({
                 onProgressUpdate={handleVideoProgress}
               />
 
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  disabled={activeProg?.videoCompleted}
+                  onClick={() =>
+                    handleVideoProgress(
+                      activeProg?.watchedSeconds || 100,
+                      activeProg?.durationSeconds || 100,
+                      100,
+                      true
+                    )
+                  }
+                  className={`pixel-btn px-5 py-2.5 font-black text-sm flex items-center gap-2 ${
+                    activeProg?.videoCompleted
+                      ? "bg-pixel-yellow text-pixel-black"
+                      : "bg-pixel-crimson text-pixel-white hover:bg-pixel-black"
+                  }`}
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>
+                    {activeProg?.videoCompleted
+                      ? lang === "ar"
+                        ? "تمت المشاهدة بنجاح ✓"
+                        : "Watched ✓"
+                      : lang === "ar"
+                      ? "تم المشاهدة"
+                      : "Mark as Watched"}
+                  </span>
+                </button>
+              </div>
+
               {/* 3-Step Unlock Checklist */}
               <div className="bg-pixel-paper border-2 border-pixel-black p-4 space-y-2">
                 <p className="font-black text-sm">{t.unlockRequirements}</p>
