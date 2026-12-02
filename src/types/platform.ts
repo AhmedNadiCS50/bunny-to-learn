@@ -16,6 +16,10 @@ export interface UserProfile {
   xp: number;
   isOnline?: boolean;
   lastSeen?: number;
+  isMuted?: boolean;
+  isBanned?: boolean;
+  warningsCount?: number;
+  lastWarning?: string;
   activeSessionId?: string;
   deviceInfo?: string;
   locationInfo?: string;

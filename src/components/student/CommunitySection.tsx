@@ -347,30 +347,38 @@ export function CommunitySection({ profile }: { profile: UserProfile }) {
       )}
 
       {/* Input Bar */}
-      <form
-        onSubmit={handleSend}
-        className="p-3 bg-pixel-white border-t-3 border-pixel-black flex gap-2"
-      >
-        <input
-          type="text"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={
-            lang === "ar"
-              ? "اكتب رسالتك أو سؤالك هنا..."
-              : "Write your message or question..."
-          }
-          className="flex-1 border-2 border-pixel-black bg-pixel-paper px-3 py-2.5 text-sm font-semibold focus:outline-none focus:bg-pixel-white"
-        />
-        <button
-          type="submit"
-          disabled={sending || !text.trim()}
-          className="pixel-btn bg-pixel-crimson text-pixel-white hover:bg-pixel-black px-5 py-2.5 font-black text-sm flex items-center gap-1.5"
+      {profile.isMuted ? (
+        <div className="p-4 bg-pixel-crimson text-pixel-white border-t-3 border-pixel-black text-center font-black text-sm">
+          {lang === "ar"
+            ? "تم كتمك من الكتابة في مجتمع الطلاب بواسطة الأدمن."
+            : "You have been muted from posting in the Community by an Admin."}
+        </div>
+      ) : (
+        <form
+          onSubmit={handleSend}
+          className="p-3 bg-pixel-white border-t-3 border-pixel-black flex gap-2"
         >
-          <Send className="w-4 h-4" />
-          <span>{lang === "ar" ? "إرسال" : "Send"}</span>
-        </button>
-      </form>
+          <input
+            type="text"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={
+              lang === "ar"
+                ? "اكتب رسالتك أو سؤالك هنا..."
+                : "Write your message or question..."
+            }
+            className="flex-1 border-2 border-pixel-black bg-pixel-paper px-3 py-2.5 text-sm font-semibold focus:outline-none focus:bg-pixel-white"
+          />
+          <button
+            type="submit"
+            disabled={sending || !text.trim()}
+            className="pixel-btn bg-pixel-crimson text-pixel-white hover:bg-pixel-black px-5 py-2.5 font-black text-sm flex items-center gap-1.5"
+          >
+            <Send className="w-4 h-4" />
+            <span>{lang === "ar" ? "إرسال" : "Send"}</span>
+          </button>
+        </form>
+      )}
     </div>
   );
 }

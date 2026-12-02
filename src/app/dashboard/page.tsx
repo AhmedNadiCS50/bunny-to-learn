@@ -45,8 +45,8 @@ type TabKey =
   | "profile";
 
 export default function StudentDashboardPage() {
-  const { t } = useLanguage();
-  const { profile, loading, refreshProfile } = useAuth();
+  const { t, lang } = useLanguage();
+  const { profile, loading, refreshProfile, signOut } = useAuth();
   const router = useRouter();
 
   const [tab, setTab] = useState<TabKey>("course");
@@ -138,6 +138,33 @@ export default function StudentDashboardPage() {
     );
   }
 
+  if (profile.isBanned) {
+    return (
+      <div className="min-h-screen flex flex-col pixel-grid-bg">
+        <Navbar />
+        <main className="flex-1 flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-pixel-white pixel-box p-8 text-center space-y-4">
+            <h1 className="text-2xl font-black text-pixel-crimson">
+              {lang === "ar" ? "تم حظر حسابك" : "Account Banned"}
+            </h1>
+            <p className="text-sm font-bold text-gray-700">
+              {lang === "ar"
+                ? "تم إيقاف وصولك إلى منصة Bunny To Learn بواسطة الإدارة. للتواصل: 01112441633"
+                : "Your access to Bunny To Learn has been suspended by an administrator."}
+            </p>
+            <button
+              onClick={signOut}
+              className="pixel-btn bg-pixel-black text-pixel-yellow px-6 py-2.5 font-black text-sm"
+            >
+              {t.logout}
+            </button>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
   const tabs: { key: TabKey; label: string; icon: React.ElementType }[] = [
     { key: "course", label: t.tabCourse, icon: BookOpen },
     { key: "exams", label: t.tabExams, icon: Timer },
@@ -153,6 +180,20 @@ export default function StudentDashboardPage() {
       <Navbar />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+        {/* Warning Banner if Admin issued a warning */}
+        {(profile.warningsCount || 0) > 0 && (
+          <div className="bg-pixel-crimson text-pixel-white pixel-box p-4 text-sm font-black flex flex-wrap items-center justify-between gap-2">
+            <span>
+              ⚠ {lang === "ar" ? "تنبيه من الإدارة" : "Admin Warning"} (
+              {profile.warningsCount}):{" "}
+              {profile.lastWarning ||
+                (lang === "ar"
+                  ? "يرجى الالتزام بقواعد المنصة."
+                  : "Please follow platform rules.")}
+            </span>
+          </div>
+        )}
+
         {/* Welcome Banner */}
         <div className="bg-pixel-yellow pixel-box p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">

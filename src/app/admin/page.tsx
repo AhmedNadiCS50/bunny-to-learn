@@ -18,6 +18,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import {
+  CommunityMessage,
   ExamSubmission,
   Lecture,
   LectureProgress,
@@ -39,6 +40,10 @@ import {
   CheckCircle2,
   XCircle,
   RefreshCw,
+  MessageSquare,
+  VolumeX,
+  AlertTriangle,
+  Ban,
 } from "lucide-react";
 
 type AdminTab =
@@ -47,7 +52,8 @@ type AdminTab =
   | "assignments"
   | "exams"
   | "resources"
-  | "support";
+  | "support"
+  | "community";
 
 const getNow = () => Date.now();
 
@@ -64,6 +70,8 @@ export default function AdminDashboardPage() {
   const [examSubs, setExamSubs] = useState<ExamSubmission[]>([]);
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [communityMsgs, setCommunityMsgs] = useState<CommunityMessage[]>([]);
+  const [onlyReported, setOnlyReported] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
   // Lecture form
@@ -117,7 +125,7 @@ export default function AdminDashboardPage() {
 
   const loadAll = useCallback(async () => {
     if (!db) return;
-    const [uSnap, lSnap, pSnap, eSnap, esSnap, rSnap, tSnap] =
+    const [uSnap, lSnap, pSnap, eSnap, esSnap, rSnap, tSnap, cSnap] =
       await Promise.all([
         getDocs(collection(db, "users")),
         getDocs(collection(db, "lectures")),
@@ -126,6 +134,7 @@ export default function AdminDashboardPage() {
         getDocs(collection(db, "examSubmissions")),
         getDocs(collection(db, "resources")),
         getDocs(collection(db, "supportTickets")),
+        getDocs(collection(db, "communityMessages")),
       ]);
 
     setStudents(
@@ -154,6 +163,14 @@ export default function AdminDashboardPage() {
         id: d.id,
         ...(d.data() as Omit<SupportTicket, "id">),
       }))
+    );
+    setCommunityMsgs(
+      cSnap.docs
+        .map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<CommunityMessage, "id">),
+        }))
+        .sort((a, b) => b.createdAt - a.createdAt)
     );
   }, []);
 
@@ -296,6 +313,41 @@ export default function AdminDashboardPage() {
     await loadAll();
   };
 
+  const handleToggleMute = async (uid: string, currentMuted?: boolean) => {
+    if (!db) return;
+    await updateDoc(doc(db, "users", uid), { isMuted: !currentMuted });
+    await loadAll();
+  };
+
+  const handleWarnStudent = async (uid: string) => {
+    if (!db) return;
+    const reason = window.prompt(
+      lang === "ar" ? "اكتب سبب الإنذار للطالب:" : "Enter warning reason:"
+    );
+    if (reason === null) return;
+    await updateDoc(doc(db, "users", uid), {
+      warningsCount: increment(1),
+      lastWarning:
+        reason.trim() ||
+        (lang === "ar"
+          ? "تحذير من مخالفة قواعد المنصة"
+          : "Platform rule violation warning"),
+    });
+    await loadAll();
+  };
+
+  const handleToggleBan = async (uid: string, currentBanned?: boolean) => {
+    if (!db) return;
+    await updateDoc(doc(db, "users", uid), { isBanned: !currentBanned });
+    await loadAll();
+  };
+
+  const handleDeleteCommunityMsg = async (msgId: string) => {
+    if (!db) return;
+    await deleteDoc(doc(db, "communityMessages", msgId));
+    await loadAll();
+  };
+
   const [now, setNow] = useState(0);
 
   useEffect(() => {
@@ -338,6 +390,11 @@ export default function AdminDashboardPage() {
     { key: "exams", label: t.adminExams, icon: Timer },
     { key: "resources", label: t.adminResources, icon: FolderOpen },
     { key: "support", label: t.adminSupport, icon: LifeBuoy },
+    {
+      key: "community",
+      label: lang === "ar" ? "المجتمع والرقابة" : "Community Mod",
+      icon: MessageSquare,
+    },
   ];
 
   return (
@@ -472,7 +529,7 @@ export default function AdminDashboardPage() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 text-center text-xs font-black">
+                    <div className="grid grid-cols-4 gap-2 text-center text-xs font-black">
                       <div className="bg-pixel-yellow border-2 border-pixel-black p-2">
                         <div>Watch %</div>
                         <div className="text-base">{avgWatch}%</div>
@@ -491,6 +548,49 @@ export default function AdminDashboardPage() {
                             : "—"}
                         </div>
                       </div>
+                      <div className="bg-pixel-white border-2 border-pixel-black p-2">
+                        <div>Warnings</div>
+                        <div className="text-base text-pixel-crimson">
+                          {st.warningsCount || 0}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleMute(st.uid, st.isMuted)}
+                        className={`pixel-btn px-3 py-1.5 text-xs font-black flex items-center gap-1 ${
+                          st.isMuted
+                            ? "bg-pixel-yellow text-pixel-black"
+                            : "bg-pixel-paper text-pixel-black"
+                        }`}
+                      >
+                        <VolumeX className="w-3.5 h-3.5" />
+                        <span>{st.isMuted ? "فك الكتم / Unmute" : "ميوت / Mute"}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleWarnStudent(st.uid)}
+                        className="pixel-btn bg-pixel-yellow px-3 py-1.5 text-xs font-black flex items-center gap-1"
+                      >
+                        <AlertTriangle className="w-3.5 h-3.5 text-pixel-crimson" />
+                        <span>إنذار / Warn</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleBan(st.uid, st.isBanned)}
+                        className={`pixel-btn px-3 py-1.5 text-xs font-black flex items-center gap-1 ${
+                          st.isBanned
+                            ? "bg-pixel-black text-pixel-yellow"
+                            : "bg-pixel-crimson text-pixel-white"
+                        }`}
+                      >
+                        <Ban className="w-3.5 h-3.5" />
+                        <span>{st.isBanned ? "فك الحظر / Unban" : "حظر / Ban"}</span>
+                      </button>
                     </div>
                   </div>
                 );
@@ -1125,6 +1225,109 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+        {/* 7. COMMUNITY MODERATION */}
+        {tab === "community" && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-black">
+                {lang === "ar"
+                  ? "رسائل مجتمع الطلاب والرقابة"
+                  : "Community Messages & Moderation"}{" "}
+                ({communityMsgs.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => setOnlyReported((prev) => !prev)}
+                className={`pixel-btn px-4 py-2 text-xs font-black ${
+                  onlyReported
+                    ? "bg-pixel-crimson text-pixel-white"
+                    : "bg-pixel-white text-pixel-black"
+                }`}
+              >
+                {onlyReported
+                  ? lang === "ar"
+                    ? "عرض كل الرسائل"
+                    : "Show All Messages"
+                  : lang === "ar"
+                  ? "الرسائل المبلغ عنها فقط ⚠"
+                  : "Reported Only ⚠"}
+              </button>
+            </div>
+
+            {communityMsgs
+              .filter((m) =>
+                onlyReported ? (m.reportedBy?.length || 0) > 0 : true
+              )
+              .map((msg) => {
+                const sender = students.find((s) => s.uid === msg.uid);
+                const reportCount = msg.reportedBy?.length || 0;
+                return (
+                  <div
+                    key={msg.id}
+                    className="bg-pixel-white pixel-box p-4 space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-black text-sm">
+                          {msg.senderName}
+                        </span>
+                        {reportCount > 0 && (
+                          <span className="bg-pixel-crimson text-pixel-white text-xs px-2 py-0.5 font-black">
+                            ⚠ {reportCount}{" "}
+                            {lang === "ar" ? "بلاغ" : "Reports"}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCommunityMsg(msg.id)}
+                          className="pixel-btn bg-pixel-crimson text-pixel-white px-3 py-1 text-xs font-black flex items-center gap-1"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>حذف / Delete</span>
+                        </button>
+                        {sender && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleToggleMute(sender.uid, sender.isMuted)
+                              }
+                              className="pixel-btn bg-pixel-yellow px-3 py-1 text-xs font-black"
+                            >
+                              {sender.isMuted ? "فك الكتم" : "ميوت"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleWarnStudent(sender.uid)}
+                              className="pixel-btn bg-pixel-paper px-3 py-1 text-xs font-black"
+                            >
+                              إنذار
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleToggleBan(sender.uid, sender.isBanned)
+                              }
+                              className="pixel-btn bg-pixel-black text-pixel-yellow px-3 py-1 text-xs font-black"
+                            >
+                              {sender.isBanned ? "فك الحظر" : "حظر"}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <p className="text-sm font-semibold bg-pixel-paper border-2 border-pixel-black p-2.5">
+                      {msg.text}
+                    </p>
+                  </div>
+                );
+              })}
           </div>
         )}
       </main>
