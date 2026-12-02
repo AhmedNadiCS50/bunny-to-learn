@@ -336,6 +336,16 @@ export default function AdminDashboardPage() {
     await loadAll();
   };
 
+  const handleWithdrawWarning = async (uid: string, currentCount = 0) => {
+    if (!db || currentCount <= 0) return;
+    const nextCount = Math.max(0, currentCount - 1);
+    await updateDoc(doc(db, "users", uid), {
+      warningsCount: nextCount,
+      ...(nextCount === 0 ? { lastWarning: "" } : {}),
+    });
+    await loadAll();
+  };
+
   const handleToggleBan = async (uid: string, currentBanned?: boolean) => {
     if (!db) return;
     await updateDoc(doc(db, "users", uid), { isBanned: !currentBanned });
@@ -578,6 +588,19 @@ export default function AdminDashboardPage() {
                         <AlertTriangle className="w-3.5 h-3.5 text-pixel-crimson" />
                         <span>إنذار / Warn</span>
                       </button>
+
+                      {(st.warningsCount || 0) > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleWithdrawWarning(st.uid, st.warningsCount)
+                          }
+                          className="pixel-btn bg-pixel-white px-3 py-1.5 text-xs font-black flex items-center gap-1"
+                        >
+                          <XCircle className="w-3.5 h-3.5 text-pixel-crimson" />
+                          <span>سحب الإنذار / Withdraw</span>
+                        </button>
+                      )}
 
                       <button
                         type="button"
@@ -1308,6 +1331,20 @@ export default function AdminDashboardPage() {
                             >
                               إنذار
                             </button>
+                            {(sender.warningsCount || 0) > 0 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleWithdrawWarning(
+                                    sender.uid,
+                                    sender.warningsCount
+                                  )
+                                }
+                                className="pixel-btn bg-pixel-white px-3 py-1 text-xs font-black"
+                              >
+                                سحب الإنذار
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() =>
