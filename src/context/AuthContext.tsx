@@ -7,14 +7,24 @@ import {
   signInWithPopup,
   signOut as firebaseSignOut,
 } from "firebase/auth";
-import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import { doc, getDoc, onSnapshot, setDoc, updateDoc } from "firebase/firestore";
 import { auth, db, googleProvider, isFirebaseConfigured, isAllowedAdminEmail } from "@/lib/firebase";
+import {
+  clearLocalSessionId,
+  detectDeviceInfo,
+  detectLocationInfo,
+  generateSessionId,
+  getLocalSessionId,
+  setLocalSessionId,
+} from "@/lib/session";
 import { UserProfile } from "@/types/platform";
 
 interface AuthContextValue {
   firebaseUser: User | null;
   profile: UserProfile | null;
   loading: boolean;
+  sessionKicked: boolean;
+  clearSessionKicked: () => void;
   signInWithGoogle: () => Promise<User | null>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -28,37 +38,70 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(
     isFirebaseConfigured && Boolean(auth)
   );
+  const [sessionKicked, setSessionKicked] = useState(false);
 
-  const loadOrCreateProfile = useCallback(async (user: User) => {
-    if (!db) return;
-    const ref = doc(db, "users", user.uid);
-    const snap = await getDoc(ref);
-    if (snap.exists()) {
-      const data = snap.data() as UserProfile;
-      await updateDoc(ref, { isOnline: true, lastSeen: Date.now() }).catch(() => {});
-      setProfile({ ...data, isOnline: true, lastSeen: Date.now() });
-    } else {
-      const role = isAllowedAdminEmail(user.email) ? "admin" : "student";
-      const newProfile: UserProfile = {
-        uid: user.uid,
-        email: user.email || "",
-        photoURL: user.photoURL || "",
-        fullName: user.displayName || "",
-        phone: "",
-        contactPhone: "",
-        birthDate: "",
-        track: "arabic",
-        role,
-        onboardingComplete: role === "admin",
-        xp: 0,
-        isOnline: true,
-        lastSeen: Date.now(),
-        createdAt: Date.now(),
-      };
-      await setDoc(ref, newProfile);
-      setProfile(newProfile);
-    }
-  }, []);
+  const loadOrCreateProfile = useCallback(
+    async (user: User, isFreshLogin = false) => {
+      if (!db) return;
+      const ref = doc(db, "users", user.uid);
+      const snap = await getDoc(ref);
+
+      let localSid = getLocalSessionId();
+      if (isFreshLogin || !localSid) {
+        localSid = generateSessionId();
+        setLocalSessionId(localSid);
+      }
+
+      const deviceInfo = detectDeviceInfo();
+      const locationInfo = await detectLocationInfo();
+
+      if (snap.exists()) {
+        const data = snap.data() as UserProfile;
+        if (isFreshLogin) {
+          const updates = {
+            isOnline: true,
+            lastSeen: Date.now(),
+            activeSessionId: localSid,
+            deviceInfo,
+            locationInfo,
+            lastLoginAt: Date.now(),
+          };
+          await updateDoc(ref, updates).catch(() => {});
+          setProfile({ ...data, ...updates });
+        } else {
+          await updateDoc(ref, { isOnline: true, lastSeen: Date.now() }).catch(
+            () => {}
+          );
+          setProfile({ ...data, isOnline: true, lastSeen: Date.now() });
+        }
+      } else {
+        const role = isAllowedAdminEmail(user.email) ? "admin" : "student";
+        const newProfile: UserProfile = {
+          uid: user.uid,
+          email: user.email || "",
+          photoURL: user.photoURL || "",
+          fullName: user.displayName || "",
+          phone: "",
+          contactPhone: "",
+          birthDate: "",
+          track: "arabic",
+          role,
+          onboardingComplete: role === "admin",
+          xp: 0,
+          isOnline: true,
+          lastSeen: Date.now(),
+          activeSessionId: localSid,
+          deviceInfo,
+          locationInfo,
+          lastLoginAt: Date.now(),
+          createdAt: Date.now(),
+        };
+        await setDoc(ref, newProfile);
+        setProfile(newProfile);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     if (!isFirebaseConfigured || !auth) {
@@ -67,7 +110,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsub = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
       if (user) {
-        await loadOrCreateProfile(user);
+        await loadOrCreateProfile(user, false);
       } else {
         setProfile(null);
       }
@@ -75,6 +118,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     return () => unsub();
   }, [loadOrCreateProfile]);
+
+  // Real-time single-device session enforcement for students
+  useEffect(() => {
+    if (!db || !auth || !firebaseUser) return;
+    const userRef = doc(db, "users", firebaseUser.uid);
+
+    const unsub = onSnapshot(userRef, async (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data() as UserProfile;
+      if (data.role === "admin") return;
+
+      const localSid = getLocalSessionId();
+      if (data.activeSessionId && localSid && data.activeSessionId !== localSid) {
+        clearLocalSessionId();
+        setSessionKicked(true);
+        if (auth) {
+          await firebaseSignOut(auth);
+        }
+        setProfile(null);
+      }
+    });
+
+    return () => unsub();
+  }, [firebaseUser]);
 
   // Live online presence heartbeat every 30s
   useEffect(() => {
@@ -100,8 +167,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!auth || !googleProvider) {
       throw new Error("Firebase is not configured yet.");
     }
+    setSessionKicked(false);
     const res = await signInWithPopup(auth, googleProvider);
-    await loadOrCreateProfile(res.user);
+    await loadOrCreateProfile(res.user, true);
     return res.user;
   };
 
@@ -112,6 +180,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         lastSeen: Date.now(),
       }).catch(() => {});
     }
+    clearLocalSessionId();
     if (auth) {
       await firebaseSignOut(auth);
     }
@@ -120,13 +189,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshProfile = async () => {
     if (firebaseUser) {
-      await loadOrCreateProfile(firebaseUser);
+      await loadOrCreateProfile(firebaseUser, false);
     }
   };
 
   return (
     <AuthContext.Provider
-      value={{ firebaseUser, profile, loading, signInWithGoogle, signOut, refreshProfile }}
+      value={{
+        firebaseUser,
+        profile,
+        loading,
+        sessionKicked,
+        clearSessionKicked: () => setSessionKicked(false),
+        signInWithGoogle,
+        signOut,
+        refreshProfile,
+      }}
     >
       {children}
     </AuthContext.Provider>

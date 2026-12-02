@@ -16,6 +16,10 @@ export interface UserProfile {
   xp: number;
   isOnline?: boolean;
   lastSeen?: number;
+  activeSessionId?: string;
+  deviceInfo?: string;
+  locationInfo?: string;
+  lastLoginAt?: number;
   createdAt: number;
 }
 

@@ -5,7 +5,7 @@ import { doc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { TrackType, UserProfile } from "@/types/platform";
 import { useLanguage } from "@/context/LanguageContext";
-import { User, Camera, CheckCircle2 } from "lucide-react";
+import { User, Camera, CheckCircle2, Monitor, MapPin } from "lucide-react";
 
 export function ProfileSection({
   profile,
@@ -14,7 +14,7 @@ export function ProfileSection({
   profile: UserProfile;
   onRefresh: () => Promise<void>;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [fullName, setFullName] = useState(profile.fullName);
   const [phone, setPhone] = useState(profile.phone);
   const [contactPhone, setContactPhone] = useState(profile.contactPhone);
@@ -87,6 +87,28 @@ export function ProfileSection({
             className="hidden"
           />
         </label>
+      </div>
+
+      <div className="bg-pixel-yellow border-2 border-pixel-black p-4 space-y-2 text-sm font-bold">
+        <div className="flex items-center gap-2">
+          <Monitor className="w-4 h-4 text-pixel-crimson shrink-0" />
+          <span>
+            {lang === "ar" ? "الجهاز المسجل حالياً:" : "Active Device:"}{" "}
+            <strong dir="ltr">{profile.deviceInfo || "—"}</strong>
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <MapPin className="w-4 h-4 text-pixel-crimson shrink-0" />
+          <span>
+            {lang === "ar" ? "الموقع:" : "Location:"}{" "}
+            <strong dir="ltr">{profile.locationInfo || "—"}</strong>
+          </span>
+        </div>
+        <p className="text-xs text-pixel-black/80">
+          {lang === "ar"
+            ? "ملاحظة: الحساب يعمل على جهاز واحد فقط في نفس الوقت. الدخول من جهاز جديد يخرج من الجهاز السابق تلقائياً."
+            : "Note: Only 1 active device is allowed at a time. Signing in elsewhere signs out the previous device."}
+        </p>
       </div>
 
       <form onSubmit={handleSave} className="space-y-4">

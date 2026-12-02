@@ -13,8 +13,15 @@ import { TrackType } from "@/types/platform";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 
 export default function AuthPage() {
-  const { t } = useLanguage();
-  const { firebaseUser, profile, loading, signInWithGoogle, refreshProfile } = useAuth();
+  const { t, lang } = useLanguage();
+  const {
+    firebaseUser,
+    profile,
+    loading,
+    sessionKicked,
+    signInWithGoogle,
+    refreshProfile,
+  } = useAuth();
   const router = useRouter();
 
   const [fullName, setFullName] = useState("");
@@ -104,6 +111,14 @@ export default function AuthPage() {
                 Firebase غير مربوط بعد. أضف مفاتيح Firebase في ملف{" "}
                 <code className="bg-pixel-white px-1">.env.local</code> أو في إعدادات Vercel.
               </span>
+            </div>
+          )}
+
+          {sessionKicked && (
+            <div className="bg-pixel-crimson text-pixel-white border-2 border-pixel-black p-3 text-sm font-bold">
+              {lang === "ar"
+                ? "تم تسجيل خروجك تلقائياً لأن حسابك تم فتحه من جهاز آخر."
+                : "You were signed out because your account was logged in on another device."}
             </div>
           )}
 
