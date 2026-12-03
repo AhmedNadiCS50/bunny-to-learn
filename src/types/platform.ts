@@ -48,6 +48,7 @@ export interface Lecture {
   videoUrl: string;
   videoType: "mp4" | "youtube";
   durationMinutes: number;
+  hasAssignment?: boolean;
   assignmentPromptAr: string;
   assignmentPromptEn: string;
   quiz: QuizQuestion[];

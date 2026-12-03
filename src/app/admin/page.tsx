@@ -44,6 +44,7 @@ import {
   VolumeX,
   AlertTriangle,
   Ban,
+  Pencil,
 } from "lucide-react";
 
 type AdminTab =
@@ -75,6 +76,7 @@ export default function AdminDashboardPage() {
   const [searchQuery, setSearchQuery] = useState("");
 
   // Lecture form
+  const [editingLectureId, setEditingLectureId] = useState<string | null>(null);
   const [lecOrder, setLecOrder] = useState(1);
   const [lecTitleAr, setLecTitleAr] = useState("");
   const [lecTitleEn, setLecTitleEn] = useState("");
@@ -83,6 +85,7 @@ export default function AdminDashboardPage() {
   const [lecVideoType, setLecVideoType] = useState<"mp4" | "youtube">("mp4");
   const [lecVideoUrl, setLecVideoUrl] = useState("");
   const [uploadPct, setUploadPct] = useState<number | null>(null);
+  const [lecHasAssignment, setLecHasAssignment] = useState(true);
   const [lecAssignAr, setLecAssignAr] = useState("");
   const [lecAssignEn, setLecAssignEn] = useState("");
   const [lecQuiz, setLecQuiz] = useState<QuizQuestion[]>([
@@ -219,10 +222,69 @@ export default function AdminDashboardPage() {
     );
   };
 
+  const resetLectureForm = (nextOrder?: number) => {
+    setEditingLectureId(null);
+    if (nextOrder !== undefined) setLecOrder(nextOrder);
+    setLecTitleAr("");
+    setLecTitleEn("");
+    setLecDescAr("");
+    setLecDescEn("");
+    setLecVideoType("mp4");
+    setLecVideoUrl("");
+    setLecHasAssignment(true);
+    setLecAssignAr("");
+    setLecAssignEn("");
+    setLecQuiz([
+      {
+        id: "q1",
+        questionAr: "",
+        questionEn: "",
+        optionsAr: ["", "", "", ""],
+        optionsEn: ["", "", "", ""],
+        correctIndex: 0,
+      },
+    ]);
+  };
+
+  const handleStartEditLecture = (lec: Lecture) => {
+    setEditingLectureId(lec.id);
+    setLecOrder(lec.order);
+    setLecTitleAr(lec.titleAr);
+    setLecTitleEn(lec.titleEn);
+    setLecDescAr(lec.descriptionAr);
+    setLecDescEn(lec.descriptionEn);
+    setLecVideoType(lec.videoType);
+    setLecVideoUrl(lec.videoUrl);
+    const hasAssign =
+      lec.hasAssignment !== false &&
+      Boolean(lec.assignmentPromptAr?.trim() || lec.assignmentPromptEn?.trim());
+    setLecHasAssignment(hasAssign);
+    setLecAssignAr(lec.assignmentPromptAr || "");
+    setLecAssignEn(lec.assignmentPromptEn || "");
+    setLecQuiz(
+      lec.quiz.length > 0
+        ? lec.quiz.map((q) => ({
+            ...q,
+            optionsAr: [...q.optionsAr],
+            optionsEn: [...q.optionsEn],
+          }))
+        : [
+            {
+              id: "q1",
+              questionAr: "",
+              questionEn: "",
+              optionsAr: ["", "", "", ""],
+              optionsEn: ["", "", "", ""],
+              correctIndex: 0,
+            },
+          ]
+    );
+  };
+
   const handleCreateLecture = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!db || !lecVideoUrl.trim()) return;
-    await addDoc(collection(db, "lectures"), {
+    const payload = {
       order: Number(lecOrder),
       titleAr: lecTitleAr.trim(),
       titleEn: lecTitleEn.trim() || lecTitleAr.trim(),
@@ -231,19 +293,24 @@ export default function AdminDashboardPage() {
       videoType: lecVideoType,
       videoUrl: lecVideoUrl.trim(),
       durationMinutes: 30,
-      assignmentPromptAr: lecAssignAr.trim(),
-      assignmentPromptEn: lecAssignEn.trim() || lecAssignAr.trim(),
+      hasAssignment: lecHasAssignment,
+      assignmentPromptAr: lecHasAssignment ? lecAssignAr.trim() : "",
+      assignmentPromptEn: lecHasAssignment
+        ? lecAssignEn.trim() || lecAssignAr.trim()
+        : "",
       quiz: lecQuiz.filter((q) => q.questionAr.trim() || q.questionEn.trim()),
-      createdAt: Date.now(),
-    });
-    setLecOrder((prev) => prev + 1);
-    setLecTitleAr("");
-    setLecTitleEn("");
-    setLecDescAr("");
-    setLecDescEn("");
-    setLecVideoUrl("");
-    setLecAssignAr("");
-    setLecAssignEn("");
+    };
+
+    if (editingLectureId) {
+      await updateDoc(doc(db, "lectures", editingLectureId), payload);
+      resetLectureForm(lectures.length + 1);
+    } else {
+      await addDoc(collection(db, "lectures"), {
+        ...payload,
+        createdAt: getNow(),
+      });
+      resetLectureForm(Number(lecOrder) + 1);
+    }
     await loadAll();
   };
 
@@ -629,10 +696,29 @@ export default function AdminDashboardPage() {
               onSubmit={handleCreateLecture}
               className="lg:col-span-6 bg-pixel-white pixel-box p-6 space-y-4"
             >
-              <h2 className="text-xl font-black flex items-center gap-2">
-                <Plus className="w-5 h-5 text-pixel-crimson" />
-                <span>إضافة محاضرة جديدة / Add Lecture</span>
-              </h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-xl font-black flex items-center gap-2">
+                  {editingLectureId ? (
+                    <Pencil className="w-5 h-5 text-pixel-crimson" />
+                  ) : (
+                    <Plus className="w-5 h-5 text-pixel-crimson" />
+                  )}
+                  <span>
+                    {editingLectureId
+                      ? "تعديل المحاضرة / Edit Lecture"
+                      : "إضافة محاضرة جديدة / Add Lecture"}
+                  </span>
+                </h2>
+                {editingLectureId && (
+                  <button
+                    type="button"
+                    onClick={() => resetLectureForm(lectures.length + 1)}
+                    className="pixel-btn bg-pixel-paper px-3 py-1 text-xs font-black"
+                  >
+                    إلغاء / Cancel
+                  </button>
+                )}
+              </div>
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
@@ -716,14 +802,32 @@ export default function AdminDashboardPage() {
                 className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
               />
 
-              <input
-                type="text"
-                required
-                placeholder="مطلوب الواجب / Assignment Prompt (AR)"
-                value={lecAssignAr}
-                onChange={(e) => setLecAssignAr(e.target.value)}
-                className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
-              />
+              <div className="bg-pixel-paper border-2 border-pixel-black p-3 space-y-2">
+                <label className="flex items-center gap-2 text-sm font-black cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={lecHasAssignment}
+                    onChange={(e) => setLecHasAssignment(e.target.checked)}
+                    className="w-4 h-4 accent-pixel-crimson"
+                  />
+                  <span>
+                    {lang === "ar"
+                      ? "تضمين واجب لهذه المحاضرة"
+                      : "Include an assignment for this lecture"}
+                  </span>
+                </label>
+
+                {lecHasAssignment && (
+                  <input
+                    type="text"
+                    required
+                    placeholder="مطلوب الواجب / Assignment Prompt (AR)"
+                    value={lecAssignAr}
+                    onChange={(e) => setLecAssignAr(e.target.value)}
+                    className="w-full border-2 border-pixel-black bg-pixel-white px-3 py-2 text-sm font-bold"
+                  />
+                )}
+              </div>
 
               {/* Quiz Question Builder */}
               <div className="border-t-2 border-pixel-black pt-3 space-y-3">
@@ -811,7 +915,9 @@ export default function AdminDashboardPage() {
                 type="submit"
                 className="w-full pixel-btn bg-pixel-crimson text-pixel-white py-3 font-black"
               >
-                حفظ ونشر المحاضرة / Publish Lecture
+                {editingLectureId
+                  ? "حفظ التعديلات / Save Changes"
+                  : "حفظ ونشر المحاضرة / Publish Lecture"}
               </button>
             </form>
 
@@ -830,20 +936,37 @@ export default function AdminDashboardPage() {
                     </span>
                     <span className="font-black">{lec.titleAr}</span>
                     <p className="text-xs text-gray-600 font-bold mt-1">
-                      Quiz: {lec.quiz.length} Qs • {lec.videoType.toUpperCase()}
+                      Quiz: {lec.quiz.length} Qs • {lec.videoType.toUpperCase()} •{" "}
+                      {lec.hasAssignment === false || !lec.assignmentPromptAr?.trim()
+                        ? "بدون واجب"
+                        : "بواجب"}
                     </p>
                   </div>
-                  <button
-                    onClick={async () => {
-                      if (!db) return;
-                      await deleteDoc(doc(db, "lectures", lec.id));
-                      await loadAll();
-                    }}
-                    className="pixel-btn bg-pixel-crimson text-pixel-white p-2"
-                    aria-label="Delete Lecture"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleStartEditLecture(lec)}
+                      className="pixel-btn bg-pixel-yellow text-pixel-black p-2"
+                      aria-label="Edit Lecture"
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!db) return;
+                        await deleteDoc(doc(db, "lectures", lec.id));
+                        if (editingLectureId === lec.id) {
+                          resetLectureForm(lectures.length);
+                        }
+                        await loadAll();
+                      }}
+                      className="pixel-btn bg-pixel-crimson text-pixel-white p-2"
+                      aria-label="Delete Lecture"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

@@ -50,17 +50,20 @@ export function CourseSection({
   const [assignmentFileName, setAssignmentFileName] = useState("");
   const [savingAssignment, setSavingAssignment] = useState(false);
 
+  const lectureHasAssignment = (lec: Lecture) =>
+    lec.hasAssignment !== false &&
+    Boolean(lec.assignmentPromptAr?.trim() || lec.assignmentPromptEn?.trim());
+
   const isLectureUnlocked = (index: number): boolean => {
     if (index === 0) return true;
     const prev = sortedLectures[index - 1];
     if (!prev) return false;
     const prevProg = progressMap[prev.id];
     if (!prevProg) return false;
-    return (
-      prevProg.videoCompleted &&
-      prevProg.quizPassed &&
-      prevProg.assignmentStatus === "approved"
-    );
+    const quizOk = prev.quiz.length === 0 || prevProg.quizPassed;
+    const assignOk =
+      !lectureHasAssignment(prev) || prevProg.assignmentStatus === "approved";
+    return prevProg.videoCompleted && quizOk && assignOk;
   };
 
   const selectedIndex = sortedLectures.findIndex((l) => l.id === selectedId);
@@ -245,8 +248,9 @@ export function CourseSection({
             const prog = progressMap[lec.id];
             const completed =
               prog?.videoCompleted &&
-              prog?.quizPassed &&
-              prog?.assignmentStatus === "approved";
+              (lec.quiz.length === 0 || prog?.quizPassed) &&
+              (!lectureHasAssignment(lec) ||
+                prog?.assignmentStatus === "approved");
             const isSelected = activeLecture?.id === lec.id;
 
             return (
@@ -396,13 +400,20 @@ export function CourseSection({
                   </div>
                   <div
                     className={`p-2 border-2 border-pixel-black flex items-center gap-2 ${
+                      !lectureHasAssignment(activeLecture) ||
                       activeProg?.assignmentStatus === "approved"
                         ? "bg-pixel-yellow"
                         : "bg-pixel-white"
                     }`}
                   >
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>{t.reqAssignment}</span>
+                    <span>
+                      {lectureHasAssignment(activeLecture)
+                        ? t.reqAssignment
+                        : lang === "ar"
+                        ? "لا يوجد واجب لهذه المحاضرة ✓"
+                        : "No assignment required ✓"}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -503,6 +514,7 @@ export function CourseSection({
             </div>
 
             {/* Assignment Submission Card */}
+            {lectureHasAssignment(activeLecture) && (
             <div className="bg-pixel-white pixel-box p-4 sm:p-6 space-y-4">
               <h3 className="text-lg font-black flex items-center gap-2">
                 <FileUp className="w-5 h-5 text-pixel-crimson" />
@@ -606,6 +618,7 @@ export function CourseSection({
                 </form>
               )}
             </div>
+            )}
           </>
         ) : null}
       </div>
