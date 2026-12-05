@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.bunny_to_learn.twa",
+      "sha256_cert_fingerprints": [
+        "7E:4A:57:F3:A8:E7:8E:1A:07:10:B4:47:D1:93:54:C5:F0:5E:3A:4C:BB:8C:5B:0C:65:1B:FB:97:03:98:A0:D5"
+      ]
+    }
+  }
+]
