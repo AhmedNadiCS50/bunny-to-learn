@@ -206,11 +206,12 @@ export default function StudentDashboardPage() {
           </div>
         )}
 
-        {/* Hanging Tilted Pixel TV News Board above student name */}
-        <PixelTvNewsBoard announcements={announcements} />
+        {/* Hanging/Crashed Pixel TV News Board resting on the yellow bar */}
+        <div className="space-y-0">
+          <PixelTvNewsBoard announcements={announcements} />
 
-        {/* Welcome Banner */}
-        <div className="bg-pixel-yellow pixel-box p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+          {/* Welcome Banner */}
+          <div className="bg-pixel-yellow pixel-box p-4 sm:p-6 pt-6 flex flex-wrap items-center justify-between gap-4 relative z-0">
           <div className="flex items-center gap-3">
             {profile.photoURL ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -234,9 +235,10 @@ export default function StudentDashboardPage() {
             </div>
           </div>
 
-          <div className="bg-pixel-black text-pixel-yellow px-4 py-2 border-2 border-pixel-white font-pixel text-sm flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-pixel-crimson" />
-            <span>{profile.xp || 0} XP</span>
+            <div className="bg-pixel-black text-pixel-yellow px-4 py-2 border-2 border-pixel-white font-pixel text-sm flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-pixel-crimson" />
+              <span>{profile.xp || 0} XP</span>
+            </div>
           </div>
         </div>
 
