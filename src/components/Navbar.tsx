@@ -1,15 +1,37 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
 import { PixelBunnyLogo } from "./PixelBunnyLogo";
-import { Globe, LogOut, ShieldCheck, LayoutDashboard } from "lucide-react";
+import { Globe, LogOut, ShieldCheck, LayoutDashboard, Moon, Sun } from "lucide-react";
 
 export function Navbar() {
   const { t, toggleLang } = useLanguage();
   const { profile, signOut } = useAuth();
+  const [dark, setDark] = useState(false);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("bunny_theme");
+    if (saved === "dark") {
+      document.documentElement.setAttribute("data-theme", "dark");
+      const id = setTimeout(() => setDark(true), 0);
+      return () => clearTimeout(id);
+    }
+  }, []);
+
+  const toggleTheme = () => {
+    const next = !dark;
+    setDark(next);
+    if (next) {
+      document.documentElement.setAttribute("data-theme", "dark");
+      localStorage.setItem("bunny_theme", "dark");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+      localStorage.setItem("bunny_theme", "light");
+    }
+  };
 
   return (
     <header className="sticky top-0 z-40 bg-pixel-white border-b-4 border-pixel-black">
@@ -29,6 +51,19 @@ export function Navbar() {
         </Link>
 
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+          <button
+            onClick={toggleTheme}
+            className="pixel-btn bg-pixel-white hover:bg-pixel-yellow px-2.5 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5"
+            aria-label="Toggle Dark Mode"
+            title={dark ? "Light Mode" : "Dark Mode"}
+          >
+            {dark ? (
+              <Sun className="w-4 h-4 text-pixel-yellow" />
+            ) : (
+              <Moon className="w-4 h-4 text-pixel-crimson" />
+            )}
+          </button>
+
           <button
             onClick={toggleLang}
             className="pixel-btn bg-pixel-white hover:bg-pixel-yellow px-3 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5"
