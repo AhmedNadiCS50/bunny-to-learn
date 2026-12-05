@@ -128,9 +128,39 @@ html[data-theme="dark"] .bg-pixel-paper {
   color: #f4f4f5;
 }
 
+html[data-theme="dark"] input,
+html[data-theme="dark"] textarea,
+html[data-theme="dark"] select {
+  color: #f4f4f5;
+}
+
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder {
+  color: #a1a1aa;
+}
+
+html[data-theme="dark"] .bg-red-50 {
+  background-color: #2b1318;
+  color: #f4f4f5;
+}
+
+html[data-theme="dark"] .bg-gray-200 {
+  background-color: #272730;
+  color: #e4e4e7;
+}
+
 html[data-theme="dark"] .bg-pixel-yellow,
 html[data-theme="dark"] .bg-pixel-yellow * {
   color: #111111;
+}
+
+html[data-theme="dark"] .bg-pixel-yellow .bg-pixel-white,
+html[data-theme="dark"] .bg-pixel-yellow .bg-pixel-white * {
+  color: #f4f4f5;
+}
+
+html[data-theme="dark"] .bg-pixel-yellow .bg-pixel-white .text-pixel-crimson {
+  color: #ff4d6d;
 }
 
 html[data-theme="dark"] .bg-pixel-yellow .bg-pixel-black,
@@ -147,6 +177,7 @@ html[data-theme="dark"] .text-pixel-black {
   color: #f4f4f5;
 }
 
+html[data-theme="dark"] .text-gray-500,
 html[data-theme="dark"] .text-gray-600,
 html[data-theme="dark"] .text-gray-700,
 html[data-theme="dark"] .text-gray-800 {
