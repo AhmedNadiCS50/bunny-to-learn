@@ -15,7 +15,9 @@ import { SupportSection } from "@/components/student/SupportSection";
 import { LeaderboardSection } from "@/components/student/LeaderboardSection";
 import { ProfileSection } from "@/components/student/ProfileSection";
 import { CommunitySection } from "@/components/student/CommunitySection";
+import { PixelTvNewsBoard } from "@/components/student/PixelTvNewsBoard";
 import {
+  AnnouncementItem,
   ExamSubmission,
   Lecture,
   LectureProgress,
@@ -57,11 +59,12 @@ export default function StudentDashboardPage() {
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [students, setStudents] = useState<UserProfile[]>([]);
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
 
   const loadData = useCallback(async () => {
     if (!db || !profile) return;
 
-    const [lecSnap, progSnap, examSnap, subSnap, resSnap, tkSnap, usrSnap] =
+    const [lecSnap, progSnap, examSnap, subSnap, resSnap, tkSnap, usrSnap, annSnap] =
       await Promise.all([
         getDocs(collection(db, "lectures")),
         getDocs(query(collection(db, "progress"), where("uid", "==", profile.uid))),
@@ -74,6 +77,7 @@ export default function StudentDashboardPage() {
           query(collection(db, "supportTickets"), where("uid", "==", profile.uid))
         ),
         getDocs(collection(db, "users")),
+        getDocs(collection(db, "announcements")).catch(() => null),
       ]);
 
     setLectures(
@@ -113,6 +117,14 @@ export default function StudentDashboardPage() {
     );
 
     setStudents(usrSnap.docs.map((d) => d.data() as UserProfile));
+    if (annSnap) {
+      setAnnouncements(
+        annSnap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<AnnouncementItem, "id">),
+        }))
+      );
+    }
   }, [profile]);
 
   useEffect(() => {
@@ -193,6 +205,9 @@ export default function StudentDashboardPage() {
             </span>
           </div>
         )}
+
+        {/* Hanging Tilted Pixel TV News Board above student name */}
+        <PixelTvNewsBoard announcements={announcements} />
 
         {/* Welcome Banner */}
         <div className="bg-pixel-yellow pixel-box p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4">

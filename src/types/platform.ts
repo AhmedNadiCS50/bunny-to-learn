@@ -133,6 +133,17 @@ export interface SupportTicket {
   updatedAt: number;
 }
 
+export interface AnnouncementItem {
+  id: string;
+  titleAr: string;
+  titleEn: string;
+  textAr: string;
+  textEn: string;
+  imageUrl?: string;
+  isActive: boolean;
+  createdAt: number;
+}
+
 export interface CommunityMessage {
   id: string;
   uid: string;

@@ -18,6 +18,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import {
+  AnnouncementItem,
   CommunityMessage,
   ExamSubmission,
   Lecture,
@@ -45,6 +46,7 @@ import {
   AlertTriangle,
   Ban,
   Pencil,
+  Tv,
 } from "lucide-react";
 
 type AdminTab =
@@ -54,7 +56,8 @@ type AdminTab =
   | "exams"
   | "resources"
   | "support"
-  | "community";
+  | "community"
+  | "news";
 
 const getNow = () => Date.now();
 
@@ -72,7 +75,14 @@ export default function AdminDashboardPage() {
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [communityMsgs, setCommunityMsgs] = useState<CommunityMessage[]>([]);
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [onlyReported, setOnlyReported] = useState(false);
+
+  // News TV form
+  const [newsTitleAr, setNewsTitleAr] = useState("");
+  const [newsTitleEn, setNewsTitleEn] = useState("");
+  const [newsTextAr, setNewsTextAr] = useState("");
+  const [newsImageUrl, setNewsImageUrl] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
 
   // Lecture form
@@ -128,7 +138,7 @@ export default function AdminDashboardPage() {
 
   const loadAll = useCallback(async () => {
     if (!db) return;
-    const [uSnap, lSnap, pSnap, eSnap, esSnap, rSnap, tSnap, cSnap] =
+    const [uSnap, lSnap, pSnap, eSnap, esSnap, rSnap, tSnap, cSnap, aSnap] =
       await Promise.all([
         getDocs(collection(db, "users")),
         getDocs(collection(db, "lectures")),
@@ -138,6 +148,7 @@ export default function AdminDashboardPage() {
         getDocs(collection(db, "resources")),
         getDocs(collection(db, "supportTickets")),
         getDocs(collection(db, "communityMessages")),
+        getDocs(collection(db, "announcements")).catch(() => null),
       ]);
 
     setStudents(
@@ -175,6 +186,16 @@ export default function AdminDashboardPage() {
         }))
         .sort((a, b) => b.createdAt - a.createdAt)
     );
+    if (aSnap) {
+      setAnnouncements(
+        aSnap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<AnnouncementItem, "id">),
+          }))
+          .sort((a, b) => b.createdAt - a.createdAt)
+      );
+    }
   }, []);
 
   useEffect(() => {
@@ -425,6 +446,41 @@ export default function AdminDashboardPage() {
     await loadAll();
   };
 
+  const handleNewsImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 450 * 1024) {
+      alert(
+        lang === "ar"
+          ? "الحد الأقصى لحجم الصورة 450 كيلوبايت (أو يمكنك وضع رابط الصورة مباشرة)."
+          : "Max image size is 450KB (or paste an image URL)."
+      );
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setNewsImageUrl(String(reader.result || ""));
+    reader.readAsDataURL(file);
+  };
+
+  const handlePublishAnnouncement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!db || (!newsTitleAr.trim() && !newsImageUrl.trim())) return;
+    await addDoc(collection(db, "announcements"), {
+      titleAr: newsTitleAr.trim() || "إعلان جديد",
+      titleEn: newsTitleEn.trim() || newsTitleAr.trim() || "Announcement",
+      textAr: newsTextAr.trim(),
+      textEn: newsTextAr.trim(),
+      imageUrl: newsImageUrl.trim(),
+      isActive: true,
+      createdAt: getNow(),
+    });
+    setNewsTitleAr("");
+    setNewsTitleEn("");
+    setNewsTextAr("");
+    setNewsImageUrl("");
+    await loadAll();
+  };
+
   const [now, setNow] = useState(0);
 
   useEffect(() => {
@@ -471,6 +527,11 @@ export default function AdminDashboardPage() {
       key: "community",
       label: lang === "ar" ? "المجتمع والرقابة" : "Community Mod",
       icon: MessageSquare,
+    },
+    {
+      key: "news",
+      label: lang === "ar" ? "تلفزيون الأخبار" : "News TV",
+      icon: Tv,
     },
   ];
 
@@ -1488,6 +1549,127 @@ export default function AdminDashboardPage() {
                   </div>
                 );
               })}
+          </div>
+        )}
+
+        {/* 8. NEWS TV ANNOUNCEMENTS */}
+        {tab === "news" && (
+          <div className="grid lg:grid-cols-12 gap-6">
+            <form
+              onSubmit={handlePublishAnnouncement}
+              className="lg:col-span-5 bg-pixel-white pixel-box p-6 space-y-4"
+            >
+              <h2 className="text-xl font-black flex items-center gap-2">
+                <Tv className="w-5 h-5 text-pixel-crimson" />
+                <span>
+                  {lang === "ar"
+                    ? "نشر خبر أو إعلان على التلفزيون"
+                    : "Publish to News TV"}
+                </span>
+              </h2>
+
+              <input
+                type="text"
+                placeholder="عنوان الخبر / الإعلان (عربي)"
+                value={newsTitleAr}
+                onChange={(e) => setNewsTitleAr(e.target.value)}
+                className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+              />
+
+              <input
+                type="text"
+                placeholder="Headline (English - optional)"
+                value={newsTitleEn}
+                onChange={(e) => setNewsTitleEn(e.target.value)}
+                className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+              />
+
+              <textarea
+                rows={3}
+                placeholder="تفاصيل الخبر أو الإعلان..."
+                value={newsTextAr}
+                onChange={(e) => setNewsTextAr(e.target.value)}
+                className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+              />
+
+              <div className="bg-pixel-paper border-2 border-pixel-black p-3 space-y-2">
+                <label className="block text-xs font-black">
+                  رفع صورة إعلان من جهازك (أو وضع رابط):
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleNewsImageUpload}
+                  className="text-xs font-bold"
+                />
+                <input
+                  type="url"
+                  dir="ltr"
+                  placeholder="أو رابط الصورة https://..."
+                  value={newsImageUrl}
+                  onChange={(e) => setNewsImageUrl(e.target.value)}
+                  className="w-full border border-pixel-black bg-pixel-white px-2.5 py-1.5 text-xs font-bold"
+                />
+                {newsImageUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={newsImageUrl}
+                    alt="Preview"
+                    className="w-full h-32 object-cover border-2 border-pixel-black"
+                  />
+                )}
+              </div>
+
+              <button
+                type="submit"
+                className="w-full pixel-btn bg-pixel-crimson text-pixel-white py-3 font-black"
+              >
+                نشر على تلفزيون الأخبار / Publish
+              </button>
+            </form>
+
+            <div className="lg:col-span-7 space-y-3">
+              <h3 className="font-black text-lg">
+                الأخبار والإعلانات الحالية ({announcements.length})
+              </h3>
+              {announcements.map((ann) => (
+                <div
+                  key={ann.id}
+                  className="bg-pixel-white pixel-box p-4 flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3">
+                    {ann.imageUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={ann.imageUrl}
+                        alt={ann.titleAr}
+                        className="w-20 h-14 object-cover border-2 border-pixel-black shrink-0"
+                      />
+                    )}
+                    <div>
+                      <h4 className="font-black text-sm">{ann.titleAr}</h4>
+                      {ann.textAr && (
+                        <p className="text-xs text-gray-600 font-semibold line-clamp-2">
+                          {ann.textAr}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!db) return;
+                      await deleteDoc(doc(db, "announcements", ann.id));
+                      await loadAll();
+                    }}
+                    className="pixel-btn bg-pixel-crimson text-pixel-white p-2 shrink-0"
+                    aria-label="Delete Announcement"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </main>
