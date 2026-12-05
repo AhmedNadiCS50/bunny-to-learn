@@ -1,9 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Cairo, Silkscreen } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { PeekingBunnies } from "@/components/PeekingBunnies";
+import { PwaManager } from "@/components/PwaManager";
 
 const cairo = Cairo({
   subsets: ["arabic", "latin"],
@@ -21,6 +22,16 @@ export const metadata: Metadata = {
   title: "Bunny To Learn | منصة التعلم التفاعلية",
   description:
     "منصة Bunny To Learn التعليمية التفاعلية بأسلوب البيكسل - فيديوهات محمية، كويزات، مشاريع، وامتحانات مباشرة.",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Bunny To Learn",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#FFD600",
 };
 
 export default function RootLayout({
@@ -35,6 +46,7 @@ export default function RootLayout({
           <AuthProvider>
             {children}
             <PeekingBunnies />
+            <PwaManager />
           </AuthProvider>
         </LanguageProvider>
       </body>

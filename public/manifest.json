@@ -1,0 +1,24 @@
+{
+  "name": "Bunny To Learn",
+  "short_name": "BunnyLearn",
+  "description": "منصة Bunny To Learn التعليمية التفاعلية بأسلوب البيكسل",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FFFDF5",
+  "theme_color": "#FFD600",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.ico",
+      "sizes": "64x64 32x32 24x24 16x16",
+      "type": "image/x-icon"
+    }
+  ]
+}

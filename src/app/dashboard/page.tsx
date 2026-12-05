@@ -36,6 +36,7 @@ import {
   User,
   Sparkles,
   MessageSquare,
+  Menu,
 } from "lucide-react";
 
 type TabKey =
@@ -53,6 +54,7 @@ export default function StudentDashboardPage() {
   const router = useRouter();
 
   const [tab, setTab] = useState<TabKey>("course");
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [lectures, setLectures] = useState<Lecture[]>([]);
   const [progressMap, setProgressMap] = useState<Record<string, LectureProgress>>({});
   const [exams, setExams] = useState<LiveExam[]>([]);
@@ -196,7 +198,7 @@ export default function StudentDashboardPage() {
     <div className="min-h-screen flex flex-col pixel-grid-bg">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 py-5 sm:py-8 pb-24 md:pb-8 space-y-5 sm:space-y-6">
         {/* Warning Banner if Admin issued a warning */}
         {(profile.warningsCount || 0) > 0 && (
           <div className="bg-pixel-crimson text-pixel-white pixel-box p-4 text-sm font-black flex flex-wrap items-center justify-between gap-2">
@@ -266,8 +268,8 @@ export default function StudentDashboardPage() {
             </div>
         </div>
 
-        {/* 7 Navigation Tabs - Swipeable on Mobile, Wrapped on Tablet/Desktop */}
-        <div className="flex overflow-x-auto pb-2 sm:pb-0 sm:flex-wrap gap-2">
+        {/* 7 Navigation Tabs - Desktop/Tablet */}
+        <div className="hidden md:flex md:flex-wrap gap-2">
           {tabs.map((item) => {
             const Icon = item.icon;
             const active = tab === item.key;
@@ -275,7 +277,7 @@ export default function StudentDashboardPage() {
               <button
                 key={item.key}
                 onClick={() => setTab(item.key)}
-                className={`pixel-btn shrink-0 whitespace-nowrap px-3.5 sm:px-4 py-2 sm:py-2.5 font-black text-xs sm:text-sm flex items-center gap-2 ${
+                className={`pixel-btn shrink-0 whitespace-nowrap px-4 py-2.5 font-black text-sm flex items-center gap-2 ${
                   active
                     ? "bg-pixel-crimson text-pixel-white"
                     : "bg-pixel-white text-pixel-black hover:bg-pixel-yellow"
@@ -334,7 +336,86 @@ export default function StudentDashboardPage() {
         )}
       </main>
 
-      <Footer />
+      {/* Native Mobile App Bottom Navigation Bar */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-pixel-white border-t-4 border-pixel-black shadow-[0_-4px_12px_rgba(0,0,0,0.12)]">
+        {mobileMoreOpen && (
+          <div className="bg-pixel-paper border-b-3 border-pixel-black p-3 grid grid-cols-3 gap-2">
+            {[
+              { key: "resources" as TabKey, label: t.tabResources, icon: FolderOpen },
+              { key: "support" as TabKey, label: t.tabSupport, icon: LifeBuoy },
+              { key: "profile" as TabKey, label: t.tabProfile, icon: User },
+            ].map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  onClick={() => {
+                    setTab(item.key);
+                    setMobileMoreOpen(false);
+                  }}
+                  className={`pixel-btn py-2.5 px-2 font-black text-[11px] flex flex-col items-center gap-1 ${
+                    active
+                      ? "bg-pixel-crimson text-pixel-white"
+                      : "bg-pixel-white text-pixel-black"
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span className="truncate max-w-full">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="grid grid-cols-5 gap-1 p-1.5">
+          {[
+            { key: "course" as TabKey, label: t.tabCourse, icon: BookOpen },
+            { key: "exams" as TabKey, label: t.tabExams, icon: Timer },
+            { key: "community" as TabKey, label: t.tabCommunity, icon: MessageSquare },
+            { key: "leaderboard" as TabKey, label: t.tabLeaderboard, icon: Trophy },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.key;
+            return (
+              <button
+                key={item.key}
+                onClick={() => {
+                  setTab(item.key);
+                  setMobileMoreOpen(false);
+                }}
+                className={`py-1.5 px-1 border-2 font-black text-[10px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                  active
+                    ? "bg-pixel-yellow border-pixel-black text-pixel-black"
+                    : "border-transparent text-pixel-black"
+                }`}
+              >
+                <Icon className={`w-4 h-4 ${active ? "text-pixel-crimson" : ""}`} />
+                <span className="truncate max-w-full">{item.label}</span>
+              </button>
+            );
+          })}
+
+          <button
+            onClick={() => setMobileMoreOpen((prev) => !prev)}
+            className={`py-1.5 px-1 border-2 font-black text-[10px] flex flex-col items-center justify-center gap-0.5 ${
+              mobileMoreOpen ||
+              tab === "resources" ||
+              tab === "support" ||
+              tab === "profile"
+                ? "bg-pixel-crimson border-pixel-black text-pixel-white"
+                : "border-transparent text-pixel-black"
+            }`}
+          >
+            <Menu className="w-4 h-4" />
+            <span>{lang === "ar" ? "المزيد" : "More"}</span>
+          </button>
+        </div>
+      </nav>
+
+      <div className="hidden md:block">
+        <Footer />
+      </div>
     </div>
   );
 }
