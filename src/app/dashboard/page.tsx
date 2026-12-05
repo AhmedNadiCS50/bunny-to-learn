@@ -16,6 +16,7 @@ import { LeaderboardSection } from "@/components/student/LeaderboardSection";
 import { ProfileSection } from "@/components/student/ProfileSection";
 import { CommunitySection } from "@/components/student/CommunitySection";
 import { PixelTvNewsBoard } from "@/components/student/PixelTvNewsBoard";
+import { PixelBunnyLogo } from "@/components/PixelBunnyLogo";
 import {
   AnnouncementItem,
   ExamSubmission,
@@ -210,7 +211,11 @@ export default function StudentDashboardPage() {
         <PixelTvNewsBoard announcements={announcements} />
 
         {/* Welcome Banner */}
-        <div className="bg-pixel-yellow pixel-box p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="relative bg-pixel-yellow pixel-box p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+          {/* Peeking Bunny popping out from top-right of yellow banner */}
+          <div className="pointer-events-none hidden sm:block absolute -top-9 right-8">
+            <PixelBunnyLogo size={46} animate />
+          </div>
           <div className="flex items-center gap-3">
             {profile.photoURL ? (
               // eslint-disable-next-line @next/next/no-img-element

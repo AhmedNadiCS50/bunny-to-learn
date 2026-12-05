@@ -3,6 +3,7 @@ import { Cairo, Silkscreen } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { AuthProvider } from "@/context/AuthContext";
+import { PeekingBunnies } from "@/components/PeekingBunnies";
 
 const cairo = Cairo({
   subsets: ["arabic", "latin"],
@@ -31,7 +32,10 @@ export default function RootLayout({
     <html lang="ar" dir="rtl" className={`${cairo.variable} ${silkscreen.variable} h-full`}>
       <body className="min-h-full flex flex-col bg-pixel-paper text-pixel-black antialiased">
         <LanguageProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            {children}
+            <PeekingBunnies />
+          </AuthProvider>
         </LanguageProvider>
       </body>
     </html>
