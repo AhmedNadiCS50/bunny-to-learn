@@ -1,8 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { PixelBunnyLogo } from "./PixelBunnyLogo";
 import { useLanguage } from "@/context/LanguageContext";
+import {
+  BunnyMood,
+  getAbsenceDays,
+  getBunnyMoodFromDays,
+  getBunnyMoodMessage,
+} from "@/lib/bunnyMood";
 
 const CHEER_AR = ["يلا نتعلم! 🥕", "أنت بطل! ★", "افتح المرحلة الجاية! ⚡"];
 const CHEER_EN = ["Let's learn! 🥕", "You got this! ★", "Level Up! ⚡"];
@@ -30,6 +36,14 @@ function PixelCarrot() {
 export function PeekingBunnies() {
   const { lang } = useLanguage();
   const [cheerIdx, setCheerIdx] = useState<number | null>(null);
+  const [mood, setMood] = useState<BunnyMood>("happy");
+
+  useEffect(() => {
+    const prevVisit = Number(localStorage.getItem("bunny_last_visit") || 0);
+    const computed = getBunnyMoodFromDays(getAbsenceDays(prevVisit));
+    const id = setTimeout(() => setMood(computed), 0);
+    return () => clearTimeout(id);
+  }, []);
 
   const cheers = lang === "ar" ? CHEER_AR : CHEER_EN;
 
@@ -50,14 +64,15 @@ export function PeekingBunnies() {
           title={lang === "ar" ? "اضغط عليا!" : "Click me!"}
           className="relative group cursor-pointer focus:outline-none"
         >
-          {cheerIdx !== null && (
+          {(cheerIdx !== null || mood !== "happy") && (
             <span className="absolute -top-9 left-0 whitespace-nowrap bg-pixel-black text-pixel-yellow border-2 border-pixel-yellow px-2.5 py-1 text-[11px] font-black shadow-[3px_3px_0px_#DC143C]">
-              {cheers[cheerIdx]}
+              {cheerIdx !== null ? cheers[cheerIdx] : getBunnyMoodMessage(mood, lang)}
             </span>
           )}
           <PixelBunnyLogo
             size={58}
             animate
+            mood={mood}
             className="group-hover:scale-110 transition-transform"
           />
         </button>
@@ -68,17 +83,17 @@ export function PeekingBunnies() {
 
       {/* Bottom-Right Peeking Bunny */}
       <div className="hidden md:block absolute -bottom-3 right-5 -rotate-12">
-        <PixelBunnyLogo size={50} animate />
+        <PixelBunnyLogo size={50} animate mood={mood} />
       </div>
 
       {/* Left-Edge Sideways Peeking Bunny (Desktop XL+) */}
       <div className="hidden xl:block absolute top-1/2 -left-4 rotate-90">
-        <PixelBunnyLogo size={54} animate={false} />
+        <PixelBunnyLogo size={54} animate={false} mood={mood} />
       </div>
 
       {/* Right-Edge Sideways Peeking Bunny (Desktop XL+) */}
       <div className="hidden xl:block absolute top-1/3 -right-4 -rotate-90">
-        <PixelBunnyLogo size={54} animate={false} />
+        <PixelBunnyLogo size={54} animate={false} mood={mood} />
       </div>
     </div>
   );

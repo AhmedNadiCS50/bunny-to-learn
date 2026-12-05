@@ -8,6 +8,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
 import { PixelBunnyLogo } from "./PixelBunnyLogo";
 import { PlatformNotification } from "@/types/platform";
+import { BunnyMood, getAbsenceDays, getBunnyMoodFromDays } from "@/lib/bunnyMood";
 import { Globe, LogOut, ShieldCheck, LayoutDashboard, Moon, Sun, Bell } from "lucide-react";
 
 export function Navbar() {
@@ -16,6 +17,16 @@ export function Navbar() {
   const [dark, setDark] = useState(false);
   const [notifs, setNotifs] = useState<PlatformNotification[]>([]);
   const [bellOpen, setBellOpen] = useState(false);
+  const [mood, setMood] = useState<BunnyMood>("happy");
+
+  useEffect(() => {
+    const prevVisit = Number(localStorage.getItem("bunny_last_visit") || 0);
+    const days = getAbsenceDays(prevVisit || profile?.lastSeen);
+    const computed = getBunnyMoodFromDays(days);
+    localStorage.setItem("bunny_last_visit", String(Date.now()));
+    const id = setTimeout(() => setMood(computed), 0);
+    return () => clearTimeout(id);
+  }, [profile?.lastSeen]);
 
   useEffect(() => {
     if (!db || !profile) return;
@@ -60,8 +71,14 @@ export function Navbar() {
     <header className="sticky top-0 z-40 bg-pixel-white border-b-4 border-pixel-black">
       <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
         <Link href="/" className="flex items-center gap-3 group">
-          <div className="bg-pixel-yellow p-1.5 pixel-box-sm group-hover:bg-pixel-crimson transition-colors">
-            <PixelBunnyLogo size={36} animate={false} />
+          <div
+            className={`p-1.5 pixel-box-sm transition-colors ${
+              mood === "angry"
+                ? "bg-pixel-crimson"
+                : "bg-pixel-yellow group-hover:bg-pixel-crimson"
+            }`}
+          >
+            <PixelBunnyLogo size={36} animate={false} mood={mood} />
           </div>
           <div>
             <span className="font-pixel text-lg sm:text-xl font-bold tracking-tight text-pixel-black block leading-none">
