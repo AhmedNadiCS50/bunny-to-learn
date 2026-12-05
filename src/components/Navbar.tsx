@@ -2,15 +2,38 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { collection, onSnapshot } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
 import { PixelBunnyLogo } from "./PixelBunnyLogo";
-import { Globe, LogOut, ShieldCheck, LayoutDashboard, Moon, Sun } from "lucide-react";
+import { PlatformNotification } from "@/types/platform";
+import { Globe, LogOut, ShieldCheck, LayoutDashboard, Moon, Sun, Bell } from "lucide-react";
 
 export function Navbar() {
-  const { t, toggleLang } = useLanguage();
+  const { t, lang, toggleLang } = useLanguage();
   const { profile, signOut } = useAuth();
   const [dark, setDark] = useState(false);
+  const [notifs, setNotifs] = useState<PlatformNotification[]>([]);
+  const [bellOpen, setBellOpen] = useState(false);
+
+  useEffect(() => {
+    if (!db || !profile) return;
+    const unsub = onSnapshot(
+      collection(db, "notifications"),
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<PlatformNotification, "id">),
+          }))
+          .sort((a, b) => b.createdAt - a.createdAt);
+        setNotifs(list);
+      },
+      () => {}
+    );
+    return () => unsub();
+  }, [profile]);
 
   useEffect(() => {
     const saved = localStorage.getItem("bunny_theme");
@@ -51,6 +74,71 @@ export function Navbar() {
         </Link>
 
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+          {profile && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setBellOpen((prev) => !prev)}
+                className="pixel-btn bg-pixel-white hover:bg-pixel-yellow px-2.5 py-2 relative flex items-center"
+                aria-label="Notifications"
+              >
+                <Bell className="w-4 h-4 text-pixel-crimson" />
+                {notifs.length > 0 && (
+                  <span className="absolute -top-2 -right-2 bg-pixel-crimson text-pixel-white border border-pixel-black text-[10px] font-pixel px-1 leading-tight">
+                    {notifs.length}
+                  </span>
+                )}
+              </button>
+
+              {bellOpen && (
+                <div className="absolute top-12 end-0 w-72 sm:w-80 bg-pixel-white pixel-box z-50 p-3 space-y-2 max-h-80 overflow-y-auto">
+                  <div className="flex items-center justify-between border-b-2 border-pixel-black pb-2">
+                    <span className="font-black text-xs">
+                      {lang === "ar" ? "الإشعارات والتنبيهات" : "Notifications"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setBellOpen(false)}
+                      className="text-xs font-black text-pixel-crimson"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  {notifs.length === 0 ? (
+                    <p className="text-xs font-bold text-gray-500 py-3 text-center">
+                      {lang === "ar" ? "لا توجد إشعارات حالياً" : "No notifications yet"}
+                    </p>
+                  ) : (
+                    notifs.map((n) => (
+                      <div
+                        key={n.id}
+                        className={`p-2.5 border-2 border-pixel-black text-xs space-y-1 ${
+                          n.isPinned ? "bg-pixel-yellow" : "bg-pixel-paper"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-black">
+                            {n.type === "pinned"
+                              ? "📌 "
+                              : n.type === "upcoming"
+                              ? "⏰ "
+                              : "🔥 "}
+                            {lang === "ar" ? n.titleAr : n.titleEn}
+                          </span>
+                        </div>
+                        {(n.messageAr || n.messageEn) && (
+                          <p className="text-[11px] font-semibold">
+                            {lang === "ar" ? n.messageAr : n.messageEn}
+                          </p>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           <button
             onClick={toggleTheme}
             className="pixel-btn bg-pixel-white hover:bg-pixel-yellow px-2.5 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5"

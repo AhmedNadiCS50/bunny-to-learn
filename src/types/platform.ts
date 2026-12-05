@@ -144,6 +144,17 @@ export interface AnnouncementItem {
   createdAt: number;
 }
 
+export interface PlatformNotification {
+  id: string;
+  titleAr: string;
+  titleEn: string;
+  messageAr: string;
+  messageEn: string;
+  type: "pinned" | "upcoming" | "new";
+  isPinned: boolean;
+  createdAt: number;
+}
+
 export interface CommunityMessage {
   id: string;
   uid: string;

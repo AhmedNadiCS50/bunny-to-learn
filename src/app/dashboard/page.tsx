@@ -23,6 +23,7 @@ import {
   Lecture,
   LectureProgress,
   LiveExam,
+  PlatformNotification,
   ResourceItem,
   SupportTicket,
   UserProfile,
@@ -63,11 +64,12 @@ export default function StudentDashboardPage() {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [students, setStudents] = useState<UserProfile[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
+  const [pinnedNotifs, setPinnedNotifs] = useState<PlatformNotification[]>([]);
 
   const loadData = useCallback(async () => {
     if (!db || !profile) return;
 
-    const [lecSnap, progSnap, examSnap, subSnap, resSnap, tkSnap, usrSnap, annSnap] =
+    const [lecSnap, progSnap, examSnap, subSnap, resSnap, tkSnap, usrSnap, annSnap, notifSnap] =
       await Promise.all([
         getDocs(collection(db, "lectures")),
         getDocs(query(collection(db, "progress"), where("uid", "==", profile.uid))),
@@ -81,6 +83,7 @@ export default function StudentDashboardPage() {
         ),
         getDocs(collection(db, "users")),
         getDocs(collection(db, "announcements")).catch(() => null),
+        getDocs(collection(db, "notifications")).catch(() => null),
       ]);
 
     setLectures(
@@ -126,6 +129,17 @@ export default function StudentDashboardPage() {
           id: d.id,
           ...(d.data() as Omit<AnnouncementItem, "id">),
         }))
+      );
+    }
+    if (notifSnap) {
+      setPinnedNotifs(
+        notifSnap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<PlatformNotification, "id">),
+          }))
+          .filter((n) => n.isPinned)
+          .sort((a, b) => b.createdAt - a.createdAt)
       );
     }
   }, [profile]);
@@ -199,6 +213,38 @@ export default function StudentDashboardPage() {
       <Navbar />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 py-5 sm:py-8 pb-24 md:pb-8 space-y-5 sm:space-y-6">
+        {/* Pinned / Upcoming Release Notifications */}
+        {pinnedNotifs.map((n) => (
+          <div
+            key={n.id}
+            className="bg-pixel-black text-pixel-white border-3 border-pixel-yellow shadow-[4px_4px_0px_#DC143C] px-4 py-3 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="bg-pixel-crimson text-pixel-white px-2 py-0.5 text-[10px] font-black shrink-0 animate-pixel-pulse">
+                {n.type === "upcoming"
+                  ? lang === "ar"
+                    ? "⏰ قريباً"
+                    : "⏰ UPCOMING"
+                  : n.type === "new"
+                  ? lang === "ar"
+                    ? "🔥 جديد"
+                    : "🔥 NEW"
+                  : lang === "ar"
+                  ? "📌 مثبت"
+                  : "📌 PINNED"}
+              </span>
+              <span className="font-black text-sm text-pixel-yellow">
+                {lang === "ar" ? n.titleAr : n.titleEn}
+              </span>
+            </div>
+            {(n.messageAr || n.messageEn) && (
+              <p className="text-xs font-bold text-gray-200">
+                {lang === "ar" ? n.messageAr : n.messageEn}
+              </p>
+            )}
+          </div>
+        ))}
+
         {/* Warning Banner if Admin issued a warning */}
         {(profile.warningsCount || 0) > 0 && (
           <div className="bg-pixel-crimson text-pixel-white pixel-box p-4 text-sm font-black flex flex-wrap items-center justify-between gap-2">

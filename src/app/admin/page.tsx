@@ -24,6 +24,7 @@ import {
   Lecture,
   LectureProgress,
   LiveExam,
+  PlatformNotification,
   QuizQuestion,
   ResourceItem,
   SupportTicket,
@@ -47,6 +48,7 @@ import {
   Ban,
   Pencil,
   Tv,
+  Bell,
 } from "lucide-react";
 
 type AdminTab =
@@ -57,7 +59,8 @@ type AdminTab =
   | "resources"
   | "support"
   | "community"
-  | "news";
+  | "news"
+  | "notifications";
 
 const getNow = () => Date.now();
 
@@ -76,7 +79,14 @@ export default function AdminDashboardPage() {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [communityMsgs, setCommunityMsgs] = useState<CommunityMessage[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
+  const [notifications, setNotifications] = useState<PlatformNotification[]>([]);
   const [onlyReported, setOnlyReported] = useState(false);
+
+  // Notification form
+  const [notifTitleAr, setNotifTitleAr] = useState("");
+  const [notifMessageAr, setNotifMessageAr] = useState("");
+  const [notifType, setNotifType] = useState<"pinned" | "upcoming" | "new">("upcoming");
+  const [notifPinned, setNotifPinned] = useState(true);
 
   // News TV form
   const [newsTitleAr, setNewsTitleAr] = useState("");
@@ -138,7 +148,7 @@ export default function AdminDashboardPage() {
 
   const loadAll = useCallback(async () => {
     if (!db) return;
-    const [uSnap, lSnap, pSnap, eSnap, esSnap, rSnap, tSnap, cSnap, aSnap] =
+    const [uSnap, lSnap, pSnap, eSnap, esSnap, rSnap, tSnap, cSnap, aSnap, nSnap] =
       await Promise.all([
         getDocs(collection(db, "users")),
         getDocs(collection(db, "lectures")),
@@ -149,6 +159,7 @@ export default function AdminDashboardPage() {
         getDocs(collection(db, "supportTickets")),
         getDocs(collection(db, "communityMessages")),
         getDocs(collection(db, "announcements")).catch(() => null),
+        getDocs(collection(db, "notifications")).catch(() => null),
       ]);
 
     setStudents(
@@ -192,6 +203,16 @@ export default function AdminDashboardPage() {
           .map((d) => ({
             id: d.id,
             ...(d.data() as Omit<AnnouncementItem, "id">),
+          }))
+          .sort((a, b) => b.createdAt - a.createdAt)
+      );
+    }
+    if (nSnap) {
+      setNotifications(
+        nSnap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<PlatformNotification, "id">),
           }))
           .sort((a, b) => b.createdAt - a.createdAt)
       );
@@ -481,6 +502,23 @@ export default function AdminDashboardPage() {
     await loadAll();
   };
 
+  const handlePublishNotification = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!db || !notifTitleAr.trim()) return;
+    await addDoc(collection(db, "notifications"), {
+      titleAr: notifTitleAr.trim(),
+      titleEn: notifTitleAr.trim(),
+      messageAr: notifMessageAr.trim(),
+      messageEn: notifMessageAr.trim(),
+      type: notifType,
+      isPinned: notifPinned,
+      createdAt: getNow(),
+    });
+    setNotifTitleAr("");
+    setNotifMessageAr("");
+    await loadAll();
+  };
+
   const [now, setNow] = useState(0);
 
   useEffect(() => {
@@ -532,6 +570,11 @@ export default function AdminDashboardPage() {
       key: "news",
       label: lang === "ar" ? "تلفزيون الأخبار" : "News TV",
       icon: Tv,
+    },
+    {
+      key: "notifications",
+      label: lang === "ar" ? "الإشعارات المثبتة" : "Notifications",
+      icon: Bell,
     },
   ];
 
@@ -1667,6 +1710,133 @@ export default function AdminDashboardPage() {
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 9. PINNED & UPCOMING NOTIFICATIONS */}
+        {tab === "notifications" && (
+          <div className="grid lg:grid-cols-12 gap-6">
+            <form
+              onSubmit={handlePublishNotification}
+              className="lg:col-span-5 bg-pixel-white pixel-box p-6 space-y-4"
+            >
+              <h2 className="text-xl font-black flex items-center gap-2">
+                <Bell className="w-5 h-5 text-pixel-crimson" />
+                <span>
+                  {lang === "ar"
+                    ? "إرسال إشعار مسبق / مثبت"
+                    : "Send Pinned / Upcoming Notification"}
+                </span>
+              </h2>
+
+              <select
+                value={notifType}
+                onChange={(e) =>
+                  setNotifType(e.target.value as "pinned" | "upcoming" | "new")
+                }
+                className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+              >
+                <option value="upcoming">⏰ تنبيه مسبق / قريباً (Upcoming)</option>
+                <option value="pinned">📌 إشعار مثبت (Pinned)</option>
+                <option value="new">🔥 نزل جديد (New Release)</option>
+              </select>
+
+              <input
+                type="text"
+                required
+                placeholder="عنوان الإشعار (مثال: قريباً محاضرة جديدة يوم الجمعة)"
+                value={notifTitleAr}
+                onChange={(e) => setNotifTitleAr(e.target.value)}
+                className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+              />
+
+              <textarea
+                rows={3}
+                placeholder="تفاصيل إضافية (اختياري)..."
+                value={notifMessageAr}
+                onChange={(e) => setNotifMessageAr(e.target.value)}
+                className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+              />
+
+              <label className="flex items-center gap-2 text-sm font-black cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={notifPinned}
+                  onChange={(e) => setNotifPinned(e.target.checked)}
+                  className="w-4 h-4 accent-pixel-crimson"
+                />
+                <span>تثبيت الإشعار أعلى لوحة الطالب / Pin to top</span>
+              </label>
+
+              <button
+                type="submit"
+                className="w-full pixel-btn bg-pixel-crimson text-pixel-white py-3 font-black"
+              >
+                نشر الإشعار للجميع / Publish
+              </button>
+            </form>
+
+            <div className="lg:col-span-7 space-y-3">
+              <h3 className="font-black text-lg">
+                الإشعارات الحالية ({notifications.length})
+              </h3>
+              {notifications.map((n) => (
+                <div
+                  key={n.id}
+                  className="bg-pixel-white pixel-box p-4 flex items-center justify-between gap-3"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="bg-pixel-yellow border border-pixel-black px-2 py-0.5 text-xs font-black">
+                        {n.type === "upcoming"
+                          ? "⏰ قريباً"
+                          : n.type === "new"
+                          ? "🔥 جديد"
+                          : "📌 مثبت"}
+                      </span>
+                      <span className="font-black text-sm">{n.titleAr}</span>
+                    </div>
+                    {n.messageAr && (
+                      <p className="text-xs font-semibold text-gray-600">
+                        {n.messageAr}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!db) return;
+                        await updateDoc(doc(db, "notifications", n.id), {
+                          isPinned: !n.isPinned,
+                        });
+                        await loadAll();
+                      }}
+                      className={`pixel-btn px-3 py-1.5 text-xs font-black ${
+                        n.isPinned
+                          ? "bg-pixel-yellow text-pixel-black"
+                          : "bg-pixel-paper text-pixel-black"
+                      }`}
+                    >
+                      {n.isPinned ? "إلغاء التثبيت" : "تثبيت"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!db) return;
+                        await deleteDoc(doc(db, "notifications", n.id));
+                        await loadAll();
+                      }}
+                      className="pixel-btn bg-pixel-crimson text-pixel-white p-2"
+                      aria-label="Delete Notification"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
