@@ -178,6 +178,10 @@ export default function StudentDashboardPage() {
     );
   }
 
+  const xp = profile.xp || 0;
+  const level = Math.floor(xp / 100) + 1;
+  const levelProgress = xp % 100;
+
   const tabs: { key: TabKey; label: string; icon: React.ElementType }[] = [
     { key: "course", label: t.tabCourse, icon: BookOpen },
     { key: "exams", label: t.tabExams, icon: Timer },
@@ -239,10 +243,27 @@ export default function StudentDashboardPage() {
             </div>
           </div>
 
-          <div className="bg-pixel-black text-pixel-yellow px-4 py-2 border-2 border-pixel-white font-pixel text-sm flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-pixel-crimson" />
-            <span>{profile.xp || 0} XP</span>
-          </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="bg-pixel-white border-2 border-pixel-black px-3 py-1.5 shadow-[3px_3px_0px_#111] min-w-[140px]">
+                <div className="flex items-center justify-between text-[11px] font-black mb-1">
+                  <span className="font-pixel text-pixel-crimson">
+                    LVL {String(level).padStart(2, "0")}
+                  </span>
+                  <span>{levelProgress}%</span>
+                </div>
+                <div className="w-full h-2 bg-pixel-paper border border-pixel-black">
+                  <div
+                    className="h-full bg-pixel-crimson transition-all duration-500"
+                    style={{ width: `${levelProgress}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="bg-pixel-black text-pixel-yellow px-4 py-2 border-2 border-pixel-white font-pixel text-sm flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-pixel-crimson" />
+                <span>{xp} XP</span>
+              </div>
+            </div>
         </div>
 
         {/* 7 Navigation Tabs - Swipeable on Mobile, Wrapped on Tablet/Desktop */}

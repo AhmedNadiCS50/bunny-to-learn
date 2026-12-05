@@ -1,22 +1,74 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { PixelBunnyLogo } from "./PixelBunnyLogo";
+import { useLanguage } from "@/context/LanguageContext";
+
+const CHEER_AR = ["يلا نتعلم! 🥕", "أنت بطل! ★", "افتح المرحلة الجاية! ⚡"];
+const CHEER_EN = ["Let's learn! 🥕", "You got this! ★", "Level Up! ⚡"];
+
+function PixelCarrot() {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 12 12"
+      fill="none"
+      style={{ imageRendering: "pixelated" }}
+      aria-hidden="true"
+    >
+      <rect x="7" y="1" width="2" height="2" fill="#16A34A" />
+      <rect x="9" y="2" width="2" height="2" fill="#16A34A" />
+      <rect x="5" y="3" width="4" height="3" fill="#FF7A00" />
+      <rect x="3" y="5" width="4" height="3" fill="#FF7A00" />
+      <rect x="2" y="7" width="3" height="3" fill="#DC143C" />
+      <rect x="1" y="9" width="2" height="2" fill="#111111" />
+    </svg>
+  );
+}
 
 export function PeekingBunnies() {
+  const { lang } = useLanguage();
+  const [cheerIdx, setCheerIdx] = useState<number | null>(null);
+
+  const cheers = lang === "ar" ? CHEER_AR : CHEER_EN;
+
+  const handleTap = () => {
+    setCheerIdx((prev) => (prev === null ? 0 : (prev + 1) % cheers.length));
+  };
+
   return (
     <div
       className="pointer-events-none fixed inset-0 z-30 overflow-hidden"
       aria-hidden="true"
     >
-      {/* Bottom-Left Peeking Bunny */}
-      <div className="hidden md:block absolute -bottom-3 left-4 transition-transform duration-300">
-        <PixelBunnyLogo size={58} animate />
+      {/* Bottom-Left Interactive Peeking Bunny + Carrot */}
+      <div className="hidden md:flex items-end gap-1 absolute -bottom-2 left-4 pointer-events-auto">
+        <button
+          type="button"
+          onClick={handleTap}
+          title={lang === "ar" ? "اضغط عليا!" : "Click me!"}
+          className="relative group cursor-pointer focus:outline-none"
+        >
+          {cheerIdx !== null && (
+            <span className="absolute -top-9 left-0 whitespace-nowrap bg-pixel-black text-pixel-yellow border-2 border-pixel-yellow px-2.5 py-1 text-[11px] font-black shadow-[3px_3px_0px_#DC143C]">
+              {cheers[cheerIdx]}
+            </span>
+          )}
+          <PixelBunnyLogo
+            size={58}
+            animate
+            className="group-hover:scale-110 transition-transform"
+          />
+        </button>
+        <div className="mb-3 -rotate-12">
+          <PixelCarrot />
+        </div>
       </div>
 
       {/* Bottom-Right Peeking Bunny */}
       <div className="hidden md:block absolute -bottom-3 right-5 -rotate-12">
-        <PixelBunnyLogo size={52} animate />
+        <PixelBunnyLogo size={50} animate />
       </div>
 
       {/* Left-Edge Sideways Peeking Bunny (Desktop XL+) */}
