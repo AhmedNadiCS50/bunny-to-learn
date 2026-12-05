@@ -5,6 +5,7 @@ import { LanguageProvider } from "@/context/LanguageContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { PeekingBunnies } from "@/components/PeekingBunnies";
 import { PwaManager } from "@/components/PwaManager";
+import { SplashScreen } from "@/components/SplashScreen";
 
 const cairo = Cairo({
   subsets: ["arabic", "latin"],
@@ -44,6 +45,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col bg-pixel-paper text-pixel-black antialiased">
         <LanguageProvider>
           <AuthProvider>
+            <SplashScreen />
             {children}
             <PeekingBunnies />
             <PwaManager />
