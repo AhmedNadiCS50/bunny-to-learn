@@ -153,8 +153,8 @@ export function PixelFarmBackdrop() {
         className={`pointer-events-none fixed inset-0 z-0 transition-colors duration-1000 ${skyGradient}`}
         aria-hidden="true"
       >
-        {/* Celestial Body (Sun / Sunset / Crescent Moon) */}
-        <div className="hidden md:block absolute top-24 left-6 lg:left-10">
+        {/* Celestial Body (Sun / Sunset / Crescent Moon) - Visible on Mobile & Desktop */}
+        <div className="absolute top-16 sm:top-24 left-3 sm:left-6 lg:left-10 scale-75 sm:scale-100 origin-top-left">
           {tod === "day" && <PixelSunSvg />}
           {tod === "sunset" && <PixelSunSvg sunset />}
           {tod === "night" && <PixelMoonSvg />}
@@ -169,18 +169,18 @@ export function PixelFarmBackdrop() {
         </div>
 
         {tod === "night" && (
-          <div className="hidden md:block">
-            <span className="absolute top-20 left-28 w-2.5 h-2.5 bg-pixel-yellow border border-pixel-black animate-ping" />
-            <span className="absolute top-52 left-12 w-2 h-2 bg-pixel-crimson animate-pulse" />
-            <span className="absolute top-24 right-32 w-2.5 h-2.5 bg-pixel-yellow border border-pixel-black animate-pulse" />
-            <span className="absolute top-48 right-12 w-2 h-2 bg-pixel-crimson animate-pulse" />
+          <div>
+            <span className="absolute top-20 left-24 sm:left-28 w-2 h-2 sm:w-2.5 sm:h-2.5 bg-pixel-yellow border border-pixel-black animate-ping" />
+            <span className="hidden md:block absolute top-52 left-12 w-2 h-2 bg-pixel-crimson animate-pulse" />
+            <span className="absolute top-20 right-10 sm:right-32 w-2 h-2 sm:w-2.5 sm:h-2.5 bg-pixel-yellow border border-pixel-black animate-pulse" />
+            <span className="hidden md:block absolute top-48 right-12 w-2 h-2 bg-pixel-crimson animate-pulse" />
           </div>
         )}
       </div>
 
-      {/* Bottom Pixel Farm + Trees + Carrot-Stealing Bunny */}
+      {/* Bottom Pixel Farm + Trees + Carrot-Stealing Bunny (Visible on Mobile too!) */}
       <div
-        className="pointer-events-none fixed bottom-0 inset-x-0 z-20 hidden sm:block overflow-hidden h-24"
+        className="pointer-events-none fixed bottom-14 md:bottom-0 inset-x-0 z-20 overflow-hidden h-14 sm:h-24"
         aria-hidden="true"
       >
         {/* Side Pixel Trees filling bottom corners */}
@@ -192,25 +192,26 @@ export function PixelFarmBackdrop() {
         </div>
 
         {/* Running & Carrot-Stealing Bunny */}
-        <div className="absolute bottom-5 left-0 flex items-end gap-1 animate-[bunny-steal_11s_linear_infinite]">
-          <PixelBunnyLogo size={42} animate />
-          <div className="mb-2 -rotate-45 animate-[carrot-grab_11s_linear_infinite]">
+        <div className="absolute bottom-3 sm:bottom-5 left-0 flex items-end gap-1 animate-[bunny-steal_11s_linear_infinite]">
+          <PixelBunnyLogo size={34} animate className="sm:hidden" />
+          <PixelBunnyLogo size={42} animate className="hidden sm:block" />
+          <div className="mb-1 sm:mb-2 -rotate-45 animate-[carrot-grab_11s_linear_infinite]">
             <PlantedCarrot />
           </div>
         </div>
 
         {/* Planted Carrots along the Farm */}
-        <div className="absolute bottom-4 inset-x-0 flex justify-around px-16">
+        <div className="absolute bottom-2.5 sm:bottom-4 inset-x-0 flex justify-around px-6 sm:px-16">
           <PlantedCarrot />
           <PlantedCarrot />
           <PlantedCarrot className="animate-[stolen-carrot_11s_linear_infinite]" />
-          <PlantedCarrot />
-          <PlantedCarrot />
+          <PlantedCarrot className="hidden sm:block" />
+          <PlantedCarrot className="hidden sm:block" />
           <PlantedCarrot />
         </div>
 
         {/* Pixel Grass + Soil Strip */}
-        <div className="absolute bottom-0 inset-x-0 h-5 bg-[#78350F] border-t-4 border-[#16A34A]" />
+        <div className="absolute bottom-0 inset-x-0 h-3.5 sm:h-5 bg-[#78350F] border-t-4 border-[#16A34A]" />
       </div>
 
       <style jsx>{`

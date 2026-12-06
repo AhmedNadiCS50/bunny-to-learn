@@ -269,8 +269,17 @@ export function ProtectedVideoPlayer({
     if (!containerRef.current) return;
     if (document.fullscreenElement) {
       void document.exitFullscreen();
-    } else {
+    } else if (containerRef.current.requestFullscreen) {
       void containerRef.current.requestFullscreen();
+    } else if (
+      videoRef.current &&
+      "webkitEnterFullscreen" in videoRef.current
+    ) {
+      (
+        videoRef.current as HTMLVideoElement & {
+          webkitEnterFullscreen: () => void;
+        }
+      ).webkitEnterFullscreen();
     }
   };
 
@@ -383,12 +392,12 @@ export function ProtectedVideoPlayer({
       {/* Custom Bunny Cinema Controls with Quality & Speed */}
       <div
         dir="ltr"
-        className="bg-pixel-black text-pixel-white px-3 py-2.5 flex flex-wrap items-center gap-2 sm:gap-3 border-t-2 border-pixel-yellow"
+        className="bg-pixel-black text-pixel-white px-2.5 sm:px-3 py-2.5 flex flex-wrap items-center gap-2 sm:gap-3 border-t-2 border-pixel-yellow"
       >
         <button
           type="button"
           onClick={togglePlay}
-          className="bg-pixel-yellow text-pixel-black p-1.5 border border-pixel-white hover:bg-pixel-crimson hover:text-pixel-white"
+          className="bg-pixel-yellow text-pixel-black p-2 sm:p-1.5 border border-pixel-white hover:bg-pixel-crimson hover:text-pixel-white active:scale-95"
           aria-label={isPlaying ? "Pause" : "Play"}
         >
           {isPlaying ? (
