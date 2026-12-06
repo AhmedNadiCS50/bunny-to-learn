@@ -17,6 +17,7 @@ import { ProfileSection } from "@/components/student/ProfileSection";
 import { CommunitySection } from "@/components/student/CommunitySection";
 import { PixelTvNewsBoard } from "@/components/student/PixelTvNewsBoard";
 import { PixelBunnyLogo } from "@/components/PixelBunnyLogo";
+import { getLevelInfo } from "@/lib/levels";
 import {
   AnnouncementItem,
   ExamSubmission,
@@ -206,8 +207,7 @@ export default function StudentDashboardPage() {
   }
 
   const xp = profile.xp || 0;
-  const level = Math.floor(xp / 100) + 1;
-  const levelProgress = xp % 100;
+  const { level, progressPercent: levelProgress } = getLevelInfo(xp);
 
   const tabs: { key: TabKey; label: string; icon: React.ElementType }[] = [
     { key: "course", label: t.tabCourse, icon: BookOpen },

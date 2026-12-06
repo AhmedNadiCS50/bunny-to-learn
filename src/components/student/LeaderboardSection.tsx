@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { TrackType, UserProfile } from "@/types/platform";
 import { useLanguage } from "@/context/LanguageContext";
+import { getLevelInfo } from "@/lib/levels";
 import { Trophy, Medal, Crown, Sparkles, Flame } from "lucide-react";
 
 type FilterTrack = "all" | TrackType;
@@ -134,7 +135,7 @@ export function LeaderboardSection({
               </div>
               <p className="font-black text-sm truncate">{top2.fullName}</p>
               <p className="font-pixel text-xs text-pixel-crimson font-black">
-                LVL {Math.floor((top2.xp || 0) / 100) + 1} • {top2.xp || 0} XP
+                LVL {getLevelInfo(top2.xp || 0).level} • {top2.xp || 0} XP
               </p>
             </div>
           )}
@@ -162,7 +163,7 @@ export function LeaderboardSection({
               </div>
               <p className="font-black text-base truncate">{top1.fullName}</p>
               <p className="font-pixel text-xs bg-pixel-black text-pixel-yellow inline-block px-2.5 py-1">
-                LVL {Math.floor((top1.xp || 0) / 100) + 1} • {top1.xp || 0} XP
+                LVL {getLevelInfo(top1.xp || 0).level} • {top1.xp || 0} XP
               </p>
             </div>
           )}
@@ -189,7 +190,7 @@ export function LeaderboardSection({
               </div>
               <p className="font-black text-sm truncate">{top3.fullName}</p>
               <p className="font-pixel text-xs text-pixel-crimson font-black">
-                LVL {Math.floor((top3.xp || 0) / 100) + 1} • {top3.xp || 0} XP
+                LVL {getLevelInfo(top3.xp || 0).level} • {top3.xp || 0} XP
               </p>
             </div>
           )}
@@ -213,7 +214,7 @@ export function LeaderboardSection({
             {sorted.map((st, idx) => {
               const isMe = st.uid === currentUid;
               const xp = st.xp || 0;
-              const lvl = Math.floor(xp / 100) + 1;
+              const lvl = getLevelInfo(xp).level;
               const badges = getStudentBadges(xp, idx, lang);
 
               return (
