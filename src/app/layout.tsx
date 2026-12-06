@@ -7,6 +7,7 @@ import { PeekingBunnies } from "@/components/PeekingBunnies";
 import { PwaManager } from "@/components/PwaManager";
 import { SplashScreen } from "@/components/SplashScreen";
 import { PixelFarmBackdrop } from "@/components/PixelFarmBackdrop";
+import { AntiInspectGuard } from "@/components/AntiInspectGuard";
 
 const cairo = Cairo({
   subsets: ["arabic", "latin"],
@@ -46,6 +47,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col bg-pixel-paper text-pixel-black antialiased">
         <LanguageProvider>
           <AuthProvider>
+            <AntiInspectGuard />
             <SplashScreen />
             <PixelFarmBackdrop />
             <div className="relative z-10 flex flex-col min-h-full">
