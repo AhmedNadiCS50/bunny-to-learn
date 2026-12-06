@@ -21,6 +21,7 @@ import {
   Award,
   AlertCircle,
   ListVideo,
+  ChevronDown,
 } from "lucide-react";
 
 interface CourseSectionProps {
@@ -70,6 +71,7 @@ export function CourseSection({
   const [selectedId, setSelectedId] = useState<string>(
     sortedLectures[0]?.id || ""
   );
+  const [isCourseOpen, setIsCourseOpen] = useState(true);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [quizFeedback, setQuizFeedback] = useState<string>("");
   const [assignmentUrl, setAssignmentUrl] = useState("");
@@ -264,18 +266,48 @@ export function CourseSection({
 
   return (
     <div className="space-y-6">
-      {/* Playlists / Courses Switcher - Prominent Cards */}
+      {/* Playlists / Courses Switcher - Prominent Cards with Smooth Open/Close */}
       {sortedPlaylists.length > 0 && (
         <div className="bg-pixel-white pixel-box p-4 sm:p-5 space-y-3">
-          <div className="flex items-center gap-2 font-black text-base">
-            <ListVideo className="w-5 h-5 text-pixel-crimson" />
-            <span>
-              {lang === "ar"
-                ? "اختر الكورس الذي تريد دراسته:"
-                : "Choose Your Course / Playlist:"}
-            </span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-black text-base">
+              <ListVideo className="w-5 h-5 text-pixel-crimson" />
+              <span>
+                {lang === "ar"
+                  ? "اختر الكورس الذي تريد دراسته:"
+                  : "Choose Your Course / Playlist:"}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsCourseOpen((prev) => !prev)}
+              className="pixel-btn bg-pixel-paper hover:bg-pixel-yellow px-3 py-1.5 text-xs font-black flex items-center gap-1.5"
+            >
+              <span>
+                {isCourseOpen
+                  ? lang === "ar"
+                    ? "طي الكورسات"
+                    : "Collapse"
+                  : lang === "ar"
+                  ? "فتح الكورسات"
+                  : "Expand"}
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 transition-transform duration-300 ${
+                  isCourseOpen ? "rotate-180" : "rotate-0"
+                }`}
+              />
+            </button>
           </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div
+            className={`grid transition-all duration-300 ease-in-out ${
+              isCourseOpen
+                ? "grid-rows-[1fr] opacity-100"
+                : "grid-rows-[0fr] opacity-0"
+            }`}
+          >
+            <div className="overflow-hidden">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
             {sortedPlaylists.map((pl) => {
               const count = lectures.filter((l) => l.playlistId === pl.id).length;
               const isSelected = effectivePlaylistId === pl.id;
@@ -366,10 +398,15 @@ export function CourseSection({
               );
             })()}
           </div>
+            </div>
+          </div>
         </div>
       )}
 
-      <div className="grid lg:grid-cols-12 gap-6">
+      <div
+        key={effectivePlaylistId}
+        className="grid lg:grid-cols-12 gap-6 animate-[fadeSlideIn_0.3s_ease-out]"
+      >
       {/* Lectures Sidebar */}
       <div className="lg:col-span-4 space-y-3">
         <h2 className="text-lg font-black bg-pixel-yellow px-4 py-2.5 pixel-box-sm">
@@ -757,6 +794,18 @@ export function CourseSection({
         ) : null}
       </div>
     </div>
+    <style jsx>{`
+      @keyframes fadeSlideIn {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+    `}</style>
     </div>
   );
 }
