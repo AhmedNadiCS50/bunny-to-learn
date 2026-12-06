@@ -6,6 +6,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import { PeekingBunnies } from "@/components/PeekingBunnies";
 import { PwaManager } from "@/components/PwaManager";
 import { SplashScreen } from "@/components/SplashScreen";
+import { PixelFarmBackdrop } from "@/components/PixelFarmBackdrop";
 
 const cairo = Cairo({
   subsets: ["arabic", "latin"],
@@ -46,7 +47,10 @@ export default function RootLayout({
         <LanguageProvider>
           <AuthProvider>
             <SplashScreen />
-            {children}
+            <PixelFarmBackdrop />
+            <div className="relative z-10 flex flex-col min-h-full">
+              {children}
+            </div>
             <PeekingBunnies />
             <PwaManager />
           </AuthProvider>
