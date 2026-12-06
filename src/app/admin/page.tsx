@@ -83,6 +83,10 @@ export default function AdminDashboardPage() {
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [notifications, setNotifications] = useState<PlatformNotification[]>([]);
   const [onlyReported, setOnlyReported] = useState(false);
+  const [commSearch, setCommSearch] = useState("");
+  const [lecFilterPlaylist, setLecFilterPlaylist] = useState("all");
+  const [lecSearch, setLecSearch] = useState("");
+  const [selectedExamResultsId, setSelectedExamResultsId] = useState<string | null>(null);
 
   // Notification form
   const [notifTitleAr, setNotifTitleAr] = useState("");
@@ -1146,15 +1150,53 @@ export default function AdminDashboardPage() {
             </form>
 
             <div className="lg:col-span-6 space-y-3">
-              <h3 className="font-black text-lg">
-                المحاضرات الحالية ({lectures.length})
-              </h3>
-              {lectures.map((lec) => {
+              <div className="bg-pixel-white pixel-box p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-black text-lg">
+                    المحاضرات الحالية ({lectures.length})
+                  </h3>
+                  {playlists.length > 0 && (
+                    <select
+                      value={lecFilterPlaylist}
+                      onChange={(e) => setLecFilterPlaylist(e.target.value)}
+                      className="border-2 border-pixel-black bg-pixel-paper px-2.5 py-1.5 text-xs font-bold"
+                    >
+                      <option value="all">كل الكورسات / All</option>
+                      <option value="general">محاضرات عامة</option>
+                      {playlists.map((pl) => (
+                        <option key={pl.id} value={pl.id}>
+                          {pl.titleAr}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  placeholder="ابحث عن محاضرة..."
+                  value={lecSearch}
+                  onChange={(e) => setLecSearch(e.target.value)}
+                  className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-xs font-bold"
+                />
+              </div>
+
+              <div className="max-h-[600px] overflow-y-auto space-y-3 pe-1">
+              {lectures
+                .filter((lec) => {
+                  if (lecFilterPlaylist === "general") return !lec.playlistId;
+                  if (lecFilterPlaylist !== "all") return lec.playlistId === lecFilterPlaylist;
+                  return true;
+                })
+                .filter((lec) =>
+                  lec.titleAr.toLowerCase().includes(lecSearch.toLowerCase()) ||
+                  lec.titleEn.toLowerCase().includes(lecSearch.toLowerCase())
+                )
+                .map((lec) => {
                 const pl = playlists.find((p) => p.id === lec.playlistId);
                 return (
                 <div
                   key={lec.id}
-                  className="bg-pixel-white pixel-box p-4 flex items-center justify-between gap-3"
+                  className="bg-pixel-white pixel-box p-3.5 flex items-center justify-between gap-3"
                 >
                   <div>
                     <span className="bg-pixel-yellow border border-pixel-black px-2 py-0.5 text-xs font-black mr-2">
@@ -1201,6 +1243,7 @@ export default function AdminDashboardPage() {
                 </div>
                 );
               })}
+              </div>
             </div>
           </div>
           </div>
@@ -1376,14 +1419,56 @@ export default function AdminDashboardPage() {
                 />
               </div>
 
+              <div className="flex items-center justify-between">
+                <span className="font-black text-sm">
+                  أسئلة الامتحان ({examQuiz.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExamQuiz((prev) => [
+                      ...prev,
+                      {
+                        id: `eq${Date.now()}`,
+                        questionAr: "",
+                        questionEn: "",
+                        optionsAr: ["", "", "", ""],
+                        optionsEn: ["", "", "", ""],
+                        correctIndex: 0,
+                      },
+                    ])
+                  }
+                  className="pixel-btn bg-pixel-yellow px-3 py-1.5 text-xs font-black"
+                >
+                  + إضافة سؤال / Add Question
+                </button>
+              </div>
+
+              <div className="max-h-[360px] overflow-y-auto space-y-3 pe-1">
               {examQuiz.map((q, qIdx) => (
                 <div
                   key={q.id}
-                  className="bg-pixel-paper border-2 border-pixel-black p-3 space-y-2"
+                  className="bg-pixel-paper border-2 border-pixel-black p-3 space-y-2.5"
                 >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="bg-pixel-black text-pixel-yellow font-pixel text-[10px] px-2 py-0.5">
+                      Q{qIdx + 1}
+                    </span>
+                    {examQuiz.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExamQuiz((prev) => prev.filter((_, i) => i !== qIdx))
+                        }
+                        className="text-xs font-black text-pixel-crimson hover:text-pixel-black"
+                      >
+                        حذف السؤال ✕
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="text"
-                    placeholder={`سؤال ${qIdx + 1}`}
+                    placeholder={`نص السؤال ${qIdx + 1}...`}
                     value={q.questionAr}
                     onChange={(e) => {
                       const next = [...examQuiz];
@@ -1391,61 +1476,49 @@ export default function AdminDashboardPage() {
                       next[qIdx].questionEn = e.target.value;
                       setExamQuiz(next);
                     }}
-                    className="w-full border border-pixel-black bg-pixel-white px-2 py-1 text-xs font-bold"
+                    className="w-full border-2 border-pixel-black bg-pixel-white px-3 py-2 text-xs font-bold"
                   />
-                  <div className="grid grid-cols-2 gap-2">
-                    {q.optionsAr.map((opt, oIdx) => (
-                      <input
-                        key={oIdx}
-                        type="text"
-                        placeholder={`Option ${oIdx + 1}`}
-                        value={opt}
-                        onChange={(e) => {
-                          const next = [...examQuiz];
-                          next[qIdx].optionsAr[oIdx] = e.target.value;
-                          next[qIdx].optionsEn[oIdx] = e.target.value;
-                          setExamQuiz(next);
-                        }}
-                        className="border border-pixel-black bg-pixel-white px-2 py-1 text-xs"
-                      />
-                    ))}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {q.optionsAr.map((opt, oIdx) => {
+                      const isCorrect = q.correctIndex === oIdx;
+                      return (
+                        <div
+                          key={oIdx}
+                          className={`flex items-center gap-1.5 border-2 border-pixel-black px-2 py-1.5 ${
+                            isCorrect ? "bg-pixel-yellow" : "bg-pixel-white"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name={`correct_${q.id}`}
+                            checked={isCorrect}
+                            onChange={() => {
+                              const next = [...examQuiz];
+                              next[qIdx].correctIndex = oIdx;
+                              setExamQuiz(next);
+                            }}
+                            title="تحديد كإجابة صحيحة"
+                            className="accent-pixel-crimson"
+                          />
+                          <input
+                            type="text"
+                            placeholder={`اختيار ${oIdx + 1}`}
+                            value={opt}
+                            onChange={(e) => {
+                              const next = [...examQuiz];
+                              next[qIdx].optionsAr[oIdx] = e.target.value;
+                              next[qIdx].optionsEn[oIdx] = e.target.value;
+                              setExamQuiz(next);
+                            }}
+                            className="flex-1 bg-transparent text-xs font-bold focus:outline-none min-w-0"
+                          />
+                        </div>
+                      );
+                    })}
                   </div>
-                  <select
-                    value={q.correctIndex}
-                    onChange={(e) => {
-                      const next = [...examQuiz];
-                      next[qIdx].correctIndex = Number(e.target.value);
-                      setExamQuiz(next);
-                    }}
-                    className="border border-pixel-black bg-pixel-white px-2 py-1 text-xs font-bold"
-                  >
-                    <option value={0}>Correct: 1</option>
-                    <option value={1}>Correct: 2</option>
-                    <option value={2}>Correct: 3</option>
-                    <option value={3}>Correct: 4</option>
-                  </select>
                 </div>
               ))}
-
-              <button
-                type="button"
-                onClick={() =>
-                  setExamQuiz((prev) => [
-                    ...prev,
-                    {
-                      id: `eq${prev.length + 1}`,
-                      questionAr: "",
-                      questionEn: "",
-                      optionsAr: ["", "", "", ""],
-                      optionsEn: ["", "", "", ""],
-                      correctIndex: 0,
-                    },
-                  ])
-                }
-                className="pixel-btn bg-pixel-yellow px-3 py-1.5 text-xs font-black"
-              >
-                + Add Question
-              </button>
+              </div>
 
               <button
                 type="submit"
@@ -1459,29 +1532,95 @@ export default function AdminDashboardPage() {
               <h3 className="font-black text-lg">
                 الامتحانات ({exams.length})
               </h3>
-              {exams.map((ex) => (
+              <div className="max-h-[600px] overflow-y-auto space-y-3 pe-1">
+              {exams.map((ex) => {
+                const subsForExam = examSubs
+                  .filter((s) => s.examId === ex.id)
+                  .sort((a, b) => b.percent - a.percent);
+                const showResults = selectedExamResultsId === ex.id;
+
+                return (
                 <div
                   key={ex.id}
-                  className="bg-pixel-white pixel-box p-4 flex items-center justify-between"
+                  className="bg-pixel-white pixel-box p-4 space-y-3"
                 >
-                  <div>
-                    <h4 className="font-black">{ex.titleAr}</h4>
-                    <p className="text-xs font-bold text-gray-600">
-                      {ex.questions.length} Qs • {ex.durationMinutes} min
-                    </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h4 className="font-black">{ex.titleAr}</h4>
+                      <p className="text-xs font-bold text-gray-600">
+                        {ex.questions.length} Qs • {ex.durationMinutes} min •{" "}
+                        <span className="text-pixel-crimson">
+                          {subsForExam.length} {lang === "ar" ? "تسليم" : "Submissions"}
+                        </span>
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedExamResultsId(showResults ? null : ex.id)
+                        }
+                        className="pixel-btn bg-pixel-yellow px-3 py-1.5 text-xs font-black"
+                      >
+                        {showResults
+                          ? lang === "ar"
+                            ? "إخفاء النتائج"
+                            : "Hide Results"
+                          : lang === "ar"
+                          ? `النتائج (${subsForExam.length})`
+                          : `Results (${subsForExam.length})`}
+                      </button>
+                      <button
+                        onClick={async () => {
+                          if (!db) return;
+                          await deleteDoc(doc(db, "liveExams", ex.id));
+                          await loadAll();
+                        }}
+                        className="pixel-btn bg-pixel-crimson text-pixel-white p-2"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
-                  <button
-                    onClick={async () => {
-                      if (!db) return;
-                      await deleteDoc(doc(db, "liveExams", ex.id));
-                      await loadAll();
-                    }}
-                    className="pixel-btn bg-pixel-crimson text-pixel-white p-2"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+
+                  {showResults && (
+                    <div className="bg-pixel-paper border-2 border-pixel-black p-3 space-y-2 max-h-60 overflow-y-auto">
+                      {subsForExam.length === 0 ? (
+                        <p className="text-xs font-bold text-gray-600 text-center py-2">
+                          {lang === "ar"
+                            ? "لم يحل أي طالب هذا الامتحان بعد."
+                            : "No student submissions yet."}
+                        </p>
+                      ) : (
+                        <table className="w-full text-xs font-bold">
+                          <thead>
+                            <tr className="border-b-2 border-pixel-black text-pixel-crimson">
+                              <th className="py-1 text-start">الطالب</th>
+                              <th className="py-1 text-center">الدرجة</th>
+                              <th className="py-1 text-end">النسبة</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {subsForExam.map((sub) => (
+                              <tr key={sub.id} className="border-b border-pixel-black/20">
+                                <td className="py-1.5">{sub.studentName}</td>
+                                <td className="py-1.5 text-center">
+                                  {sub.score} / {sub.total}
+                                </td>
+                                <td className="py-1.5 text-end font-pixel text-pixel-crimson">
+                                  {sub.percent}%
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
+                    </div>
+                  )}
                 </div>
-              ))}
+                );
+              })}
+              </div>
             </div>
           </div>
         )}
@@ -1609,35 +1748,51 @@ export default function AdminDashboardPage() {
         {/* 7. COMMUNITY MODERATION */}
         {tab === "community" && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="bg-pixel-white pixel-box p-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-xl font-black">
                 {lang === "ar"
                   ? "رسائل مجتمع الطلاب والرقابة"
                   : "Community Messages & Moderation"}{" "}
                 ({communityMsgs.length})
               </h2>
-              <button
-                type="button"
-                onClick={() => setOnlyReported((prev) => !prev)}
-                className={`pixel-btn px-4 py-2 text-xs font-black ${
-                  onlyReported
-                    ? "bg-pixel-crimson text-pixel-white"
-                    : "bg-pixel-white text-pixel-black"
-                }`}
-              >
-                {onlyReported
-                  ? lang === "ar"
-                    ? "عرض كل الرسائل"
-                    : "Show All Messages"
-                  : lang === "ar"
-                  ? "الرسائل المبلغ عنها فقط ⚠"
-                  : "Reported Only ⚠"}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  placeholder="ابحث بالاسم أو نص الرسالة..."
+                  value={commSearch}
+                  onChange={(e) => setCommSearch(e.target.value)}
+                  className="border-2 border-pixel-black bg-pixel-paper px-3 py-1.5 text-xs font-bold"
+                />
+                <button
+                  type="button"
+                  onClick={() => setOnlyReported((prev) => !prev)}
+                  className={`pixel-btn px-4 py-1.5 text-xs font-black ${
+                    onlyReported
+                      ? "bg-pixel-crimson text-pixel-white"
+                      : "bg-pixel-paper text-pixel-black"
+                  }`}
+                >
+                  {onlyReported
+                    ? lang === "ar"
+                      ? "عرض كل الرسائل"
+                      : "Show All Messages"
+                    : lang === "ar"
+                    ? "المبلغ عنها فقط ⚠"
+                    : "Reported Only ⚠"}
+                </button>
+              </div>
             </div>
 
+            <div className="max-h-[540px] overflow-y-auto space-y-3 pe-1">
             {communityMsgs
               .filter((m) =>
                 onlyReported ? (m.reportedBy?.length || 0) > 0 : true
+              )
+              .filter(
+                (m) =>
+                  !commSearch.trim() ||
+                  m.senderName.toLowerCase().includes(commSearch.toLowerCase()) ||
+                  m.text.toLowerCase().includes(commSearch.toLowerCase())
               )
               .map((msg) => {
                 const sender = students.find((s) => s.uid === msg.uid);
@@ -1721,6 +1876,7 @@ export default function AdminDashboardPage() {
                   </div>
                 );
               })}
+            </div>
           </div>
         )}
 
