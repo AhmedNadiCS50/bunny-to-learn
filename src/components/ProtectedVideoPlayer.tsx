@@ -1,14 +1,14 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Lock, Play, Pause, Volume2, VolumeX, Maximize } from "lucide-react";
+import { Lock, Play, Pause, Volume2, VolumeX, Maximize, Tv } from "lucide-react";
 
 interface ProtectedVideoPlayerProps {
   videoUrl: string;
   videoType: "mp4" | "youtube";
-  studentName: string;
-  studentPhone: string;
-  studentEmail: string;
+  studentName?: string;
+  studentPhone?: string;
+  studentEmail?: string;
   initialWatchedSeconds?: number;
   alreadyCompleted?: boolean;
   onProgressUpdate: (
@@ -25,6 +25,8 @@ interface YTPlayerInstance {
   mute: () => void;
   unMute: () => void;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
+  setPlaybackQuality?: (quality: string) => void;
+  setPlaybackRate?: (rate: number) => void;
   getCurrentTime: () => number;
   getDuration: () => number;
   destroy: () => void;
@@ -59,9 +61,6 @@ function formatTime(sec: number): string {
 export function ProtectedVideoPlayer({
   videoUrl,
   videoType,
-  studentName,
-  studentPhone,
-  studentEmail,
   initialWatchedSeconds = 0,
   alreadyCompleted = false,
   onProgressUpdate,
@@ -74,23 +73,13 @@ export function ProtectedVideoPlayer({
   const maxWatchedRef = useRef<number>(initialWatchedSeconds);
   const lastSavedRef = useRef<number>(0);
 
-  const [watermarkPos, setWatermarkPos] = useState({ top: 15, left: 12 });
   const [seekWarning, setSeekWarning] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-
-  // Move watermark every 4 seconds
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setWatermarkPos({
-        top: Math.floor(12 + Math.random() * 62),
-        left: Math.floor(8 + Math.random() * 52),
-      });
-    }, 4000);
-    return () => clearInterval(interval);
-  }, []);
+  const [quality, setQuality] = useState("default");
+  const [speed, setSpeed] = useState(1);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (
@@ -103,7 +92,6 @@ export function ProtectedVideoPlayer({
 
   const ytId = videoType === "youtube" ? extractYoutubeId(videoUrl) : null;
 
-  // Initialize YouTube IFrame API with controls=0 (hides YouTube logo, title, Watch on YouTube, copy link)
   useEffect(() => {
     if (videoType !== "youtube" || !ytId || !ytContainerRef.current) return;
 
@@ -124,16 +112,10 @@ export function ProtectedVideoPlayer({
         },
         events: {
           onStateChange: (event: { data: number }) => {
-            // 1 = playing, 2 = paused, 0 = ended
             setIsPlaying(event.data === 1);
             if (event.data === 0) {
               const dur = ytPlayerRef.current?.getDuration() || duration || 100;
-              onProgressUpdate(
-                Math.round(dur),
-                Math.round(dur),
-                100,
-                true
-              );
+              onProgressUpdate(Math.round(dur), Math.round(dur), 100, true);
             }
           },
         },
@@ -237,6 +219,24 @@ export function ProtectedVideoPlayer({
     }
   };
 
+  const handleQualityChange = (newQuality: string) => {
+    setQuality(newQuality);
+    if (videoType === "youtube" && ytPlayerRef.current?.setPlaybackQuality) {
+      ytPlayerRef.current.setPlaybackQuality(newQuality);
+      const cur = ytPlayerRef.current.getCurrentTime?.() || currentTime;
+      ytPlayerRef.current.seekTo(cur, true);
+    }
+  };
+
+  const handleSpeedChange = (newSpeed: number) => {
+    setSpeed(newSpeed);
+    if (videoType === "youtube" && ytPlayerRef.current?.setPlaybackRate) {
+      ytPlayerRef.current.setPlaybackRate(newSpeed);
+    } else if (videoRef.current) {
+      videoRef.current.playbackRate = newSpeed;
+    }
+  };
+
   const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
     const target = Number(e.target.value);
     if (!alreadyCompleted && target > maxWatchedRef.current + 1) {
@@ -300,23 +300,29 @@ export function ProtectedVideoPlayer({
   return (
     <div
       ref={containerRef}
-      className="relative bg-pixel-black border-4 border-pixel-black select-none overflow-hidden flex flex-col"
+      className="relative bg-pixel-black border-4 border-pixel-black shadow-[6px_6px_0px_#FFD600] select-none overflow-hidden flex flex-col"
       onContextMenu={(e) => e.preventDefault()}
       onKeyDown={handleKeyDown}
       tabIndex={0}
     >
-      <div className="relative aspect-video w-full bg-black overflow-hidden">
-        {/* Moving watermark */}
-        <div
-          className="pointer-events-none absolute z-20 px-3 py-1 bg-pixel-black/55 border border-pixel-yellow/60 text-pixel-yellow text-[11px] font-bold transition-all duration-700"
-          style={{ top: `${watermarkPos.top}%`, left: `${watermarkPos.left}%` }}
-        >
-          <div>{studentName}</div>
-          <div dir="ltr">
-            {studentPhone} • {studentEmail}
-          </div>
+      {/* Creative Pixel Cinema Top Bezel */}
+      <div className="bg-pixel-black text-pixel-white px-3 py-1.5 flex items-center justify-between border-b-2 border-pixel-yellow">
+        <div className="flex items-center gap-2">
+          <span className="w-2.5 h-2.5 bg-pixel-crimson border border-pixel-white inline-block animate-pulse" />
+          <Tv className="w-3.5 h-3.5 text-pixel-yellow" />
+          <span className="font-pixel text-[11px] text-pixel-yellow font-bold">
+            BUNNY CINEMA
+          </span>
         </div>
+        <div className="flex items-center gap-1.5">
+          <span className="w-2 h-2 bg-pixel-yellow inline-block" />
+          <span className="w-2 h-2 bg-pixel-crimson inline-block" />
+          <span className="w-2 h-2 bg-pixel-white inline-block" />
+        </div>
+      </div>
 
+      {/* Video Viewport */}
+      <div className="relative aspect-video w-full bg-black overflow-hidden">
         {seekWarning && (
           <div className="absolute top-3 right-3 z-30 bg-pixel-crimson text-pixel-white px-3 py-1.5 border-2 border-pixel-white text-xs font-bold flex items-center gap-1.5">
             <Lock className="w-4 h-4" />
@@ -327,7 +333,6 @@ export function ProtectedVideoPlayer({
         {videoType === "youtube" && ytId ? (
           <>
             <div ref={ytContainerRef} className="w-full h-full" />
-            {/* Click shield blocks YouTube right-click, title click, and "Watch on YouTube" */}
             <div
               onClick={togglePlay}
               className="absolute inset-0 z-10 cursor-pointer"
@@ -337,9 +342,9 @@ export function ProtectedVideoPlayer({
                 type="button"
                 onClick={togglePlay}
                 aria-label="Play"
-                className="absolute inset-0 z-10 m-auto w-16 h-16 bg-pixel-yellow border-4 border-pixel-black shadow-[4px_4px_0px_#111] flex items-center justify-center hover:bg-pixel-crimson hover:text-pixel-white transition-colors"
+                className="absolute inset-0 z-10 m-auto w-16 h-16 bg-pixel-yellow border-4 border-pixel-black shadow-[4px_4px_0px_#DC143C] flex items-center justify-center hover:bg-pixel-crimson hover:text-pixel-white transition-colors"
               >
-                <Play className="w-8 h-8 fill-current" />
+                <Play className="w-8 h-8 fill-current text-pixel-black" />
               </button>
             )}
           </>
@@ -348,7 +353,7 @@ export function ProtectedVideoPlayer({
             ref={videoRef}
             src={videoUrl}
             onClick={togglePlay}
-            controlsList="nodownload noplaybackrate"
+            controlsList="nodownload"
             disablePictureInPicture
             onTimeUpdate={handleMp4TimeUpdate}
             onEnded={() => {
@@ -362,8 +367,11 @@ export function ProtectedVideoPlayer({
         )}
       </div>
 
-      {/* Custom Bunny To Learn Pixel Controls */}
-      <div className="bg-pixel-black text-pixel-white px-3 py-2.5 flex items-center gap-3 border-t-2 border-pixel-yellow">
+      {/* Custom Bunny Cinema Controls with Quality & Speed */}
+      <div
+        dir="ltr"
+        className="bg-pixel-black text-pixel-white px-3 py-2.5 flex flex-wrap items-center gap-2 sm:gap-3 border-t-2 border-pixel-yellow"
+      >
         <button
           type="button"
           onClick={togglePlay}
@@ -383,12 +391,41 @@ export function ProtectedVideoPlayer({
           max={duration || 100}
           value={currentTime}
           onChange={handleSeek}
-          className="flex-1 accent-pixel-yellow cursor-pointer"
+          className="flex-1 min-w-[100px] accent-pixel-yellow cursor-pointer"
         />
 
-        <span className="text-xs font-pixel text-pixel-yellow" dir="ltr">
+        <span className="text-[11px] font-pixel text-pixel-yellow">
           {formatTime(currentTime)} / {formatTime(duration)}
         </span>
+
+        {/* Speed Selector */}
+        <select
+          value={speed}
+          onChange={(e) => handleSpeedChange(Number(e.target.value))}
+          aria-label="Playback Speed"
+          className="bg-zinc-900 text-pixel-yellow border border-pixel-yellow/70 px-1.5 py-1 text-[11px] font-pixel cursor-pointer"
+        >
+          <option value={1}>1x</option>
+          <option value={1.25}>1.25x</option>
+          <option value={1.5}>1.5x</option>
+          <option value={2}>2x</option>
+        </select>
+
+        {/* Quality Selector */}
+        {videoType === "youtube" && (
+          <select
+            value={quality}
+            onChange={(e) => handleQualityChange(e.target.value)}
+            aria-label="Video Quality"
+            className="bg-zinc-900 text-pixel-white border border-pixel-crimson px-1.5 py-1 text-[11px] font-pixel cursor-pointer"
+          >
+            <option value="default">Auto</option>
+            <option value="hd1080">1080p</option>
+            <option value="hd720">720p</option>
+            <option value="large">480p</option>
+            <option value="medium">360p</option>
+          </select>
+        )}
 
         <button
           type="button"
