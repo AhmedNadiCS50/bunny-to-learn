@@ -25,6 +25,11 @@ interface YTPlayerInstance {
   mute: () => void;
   unMute: () => void;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
+  loadVideoById?: (opts: {
+    videoId: string;
+    startSeconds?: number;
+    suggestedQuality?: string;
+  }) => void;
   setPlaybackQuality?: (quality: string) => void;
   setPlaybackRate?: (rate: number) => void;
   getCurrentTime: () => number;
@@ -221,10 +226,18 @@ export function ProtectedVideoPlayer({
 
   const handleQualityChange = (newQuality: string) => {
     setQuality(newQuality);
-    if (videoType === "youtube" && ytPlayerRef.current?.setPlaybackQuality) {
-      ytPlayerRef.current.setPlaybackQuality(newQuality);
+    if (videoType === "youtube" && ytPlayerRef.current && ytId) {
       const cur = ytPlayerRef.current.getCurrentTime?.() || currentTime;
-      ytPlayerRef.current.seekTo(cur, true);
+      if (ytPlayerRef.current.loadVideoById) {
+        ytPlayerRef.current.loadVideoById({
+          videoId: ytId,
+          startSeconds: cur,
+          suggestedQuality: newQuality,
+        });
+      } else if (ytPlayerRef.current.setPlaybackQuality) {
+        ytPlayerRef.current.setPlaybackQuality(newQuality);
+        ytPlayerRef.current.seekTo(cur, true);
+      }
     }
   };
 
