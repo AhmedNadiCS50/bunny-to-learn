@@ -43,9 +43,13 @@ export function CourseSection({
   const { t, lang } = useLanguage();
   const sortedPlaylists = [...playlists].sort((a, b) => a.order - b.order);
   const hasGeneralLectures = lectures.some((l) => !l.playlistId);
+  const firstPlaylistWithLectures = sortedPlaylists.find((pl) =>
+    lectures.some((l) => l.playlistId === pl.id)
+  );
 
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string>(
-    sortedPlaylists[0]?.id || "__general__"
+    firstPlaylistWithLectures?.id ||
+      (hasGeneralLectures ? "__general__" : sortedPlaylists[0]?.id || "__general__")
   );
 
   const effectivePlaylistId =
@@ -260,55 +264,107 @@ export function CourseSection({
 
   return (
     <div className="space-y-6">
-      {/* Playlists / Courses Switcher */}
+      {/* Playlists / Courses Switcher - Prominent Cards */}
       {sortedPlaylists.length > 0 && (
-        <div className="bg-pixel-white pixel-box p-4 space-y-3">
-          <div className="flex items-center gap-2 font-black text-sm">
+        <div className="bg-pixel-white pixel-box p-4 sm:p-5 space-y-3">
+          <div className="flex items-center gap-2 font-black text-base">
             <ListVideo className="w-5 h-5 text-pixel-crimson" />
             <span>
               {lang === "ar"
-                ? "اختر الكورس / قائمة التشغيل:"
-                : "Select Course / Playlist:"}
+                ? "اختر الكورس الذي تريد دراسته:"
+                : "Choose Your Course / Playlist:"}
             </span>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {sortedPlaylists.map((pl) => (
-              <button
-                key={pl.id}
-                type="button"
-                onClick={() => {
-                  setSelectedPlaylistId(pl.id);
-                  setSelectedId("");
-                  setQuizFeedback("");
-                  setAnswers({});
-                }}
-                className={`pixel-btn px-4 py-2 text-xs sm:text-sm font-black ${
-                  effectivePlaylistId === pl.id
-                    ? "bg-pixel-crimson text-pixel-white"
-                    : "bg-pixel-paper text-pixel-black hover:bg-pixel-yellow"
-                }`}
-              >
-                {lang === "ar" ? pl.titleAr : pl.titleEn}
-              </button>
-            ))}
-            {hasGeneralLectures && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedPlaylistId("__general__");
-                  setSelectedId("");
-                  setQuizFeedback("");
-                  setAnswers({});
-                }}
-                className={`pixel-btn px-4 py-2 text-xs sm:text-sm font-black ${
-                  effectivePlaylistId === "__general__"
-                    ? "bg-pixel-crimson text-pixel-white"
-                    : "bg-pixel-paper text-pixel-black hover:bg-pixel-yellow"
-                }`}
-              >
-                {lang === "ar" ? "محاضرات عامة" : "General"}
-              </button>
-            )}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {sortedPlaylists.map((pl) => {
+              const count = lectures.filter((l) => l.playlistId === pl.id).length;
+              const isSelected = effectivePlaylistId === pl.id;
+              return (
+                <button
+                  key={pl.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedPlaylistId(pl.id);
+                    setSelectedId("");
+                    setQuizFeedback("");
+                    setAnswers({});
+                  }}
+                  className={`pixel-btn p-4 text-start flex items-center justify-between gap-3 ${
+                    isSelected
+                      ? "bg-pixel-crimson text-pixel-white"
+                      : "bg-pixel-yellow text-pixel-black hover:bg-pixel-paper"
+                  }`}
+                >
+                  <div>
+                    <span className="block text-base sm:text-lg font-black">
+                      {lang === "ar" ? pl.titleAr : pl.titleEn}
+                    </span>
+                    <span className="text-xs font-bold opacity-90">
+                      {count} {lang === "ar" ? "محاضرات" : "Lectures"}
+                    </span>
+                  </div>
+                  <span
+                    className={`px-2 py-1 text-[10px] font-black border-2 border-pixel-black ${
+                      isSelected
+                        ? "bg-pixel-yellow text-pixel-black"
+                        : "bg-pixel-white text-pixel-black"
+                    }`}
+                  >
+                    {isSelected
+                      ? lang === "ar"
+                        ? "محدد ✓"
+                        : "Active ✓"
+                      : lang === "ar"
+                      ? "افتح"
+                      : "Open"}
+                  </span>
+                </button>
+              );
+            })}
+            {hasGeneralLectures && (() => {
+              const genCount = lectures.filter((l) => !l.playlistId).length;
+              const isGenSelected = effectivePlaylistId === "__general__";
+              return (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedPlaylistId("__general__");
+                    setSelectedId("");
+                    setQuizFeedback("");
+                    setAnswers({});
+                  }}
+                  className={`pixel-btn p-4 text-start flex items-center justify-between gap-3 ${
+                    isGenSelected
+                      ? "bg-pixel-crimson text-pixel-white"
+                      : "bg-pixel-paper text-pixel-black hover:bg-pixel-yellow"
+                  }`}
+                >
+                  <div>
+                    <span className="block text-base sm:text-lg font-black">
+                      {lang === "ar" ? "الكورس الأساسي / عام" : "General Course"}
+                    </span>
+                    <span className="text-xs font-bold opacity-90">
+                      {genCount} {lang === "ar" ? "محاضرات" : "Lectures"}
+                    </span>
+                  </div>
+                  <span
+                    className={`px-2 py-1 text-[10px] font-black border-2 border-pixel-black ${
+                      isGenSelected
+                        ? "bg-pixel-yellow text-pixel-black"
+                        : "bg-pixel-white text-pixel-black"
+                    }`}
+                  >
+                    {isGenSelected
+                      ? lang === "ar"
+                        ? "محدد ✓"
+                        : "Active ✓"
+                      : lang === "ar"
+                      ? "افتح"
+                      : "Open"}
+                  </span>
+                </button>
+              );
+            })()}
           </div>
         </div>
       )}
