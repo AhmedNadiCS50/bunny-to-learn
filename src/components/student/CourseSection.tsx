@@ -11,6 +11,7 @@ import {
 } from "@/types/platform";
 import { useLanguage } from "@/context/LanguageContext";
 import { ProtectedVideoPlayer } from "@/components/ProtectedVideoPlayer";
+import { PixelQuestionNavigator } from "@/components/student/PixelQuestionNavigator";
 import {
   Lock,
   Unlock,
@@ -144,8 +145,7 @@ export function CourseSection({
     }
   };
 
-  const handleQuizSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitQuizAnswers = async () => {
     if (!db || !activeLecture) return;
     const total = activeLecture.quiz.length;
     if (total === 0) return;
@@ -621,46 +621,16 @@ export function CourseSection({
                     : "No quiz for this lecture."}
                 </p>
               ) : (
-                <form onSubmit={handleQuizSubmit} className="space-y-4">
-                  {activeLecture.quiz.map((q, qIdx) => {
-                    const opts = lang === "ar" ? q.optionsAr : q.optionsEn;
-                    return (
-                      <div
-                        key={q.id}
-                        className="border-2 border-pixel-black bg-pixel-paper p-4 space-y-2"
-                      >
-                        <p className="font-extrabold text-sm">
-                          {qIdx + 1}.{" "}
-                          {lang === "ar" ? q.questionAr : q.questionEn}
-                        </p>
-                        <div className="grid sm:grid-cols-2 gap-2">
-                          {opts.map((opt, optIdx) => (
-                            <label
-                              key={optIdx}
-                              className={`border-2 border-pixel-black p-2.5 text-sm font-bold cursor-pointer flex items-center gap-2 ${
-                                answers[q.id] === optIdx
-                                  ? "bg-pixel-yellow"
-                                  : "bg-pixel-white"
-                              }`}
-                            >
-                              <input
-                                type="radio"
-                                name={q.id}
-                                checked={answers[q.id] === optIdx}
-                                onChange={() =>
-                                  setAnswers((prev) => ({
-                                    ...prev,
-                                    [q.id]: optIdx,
-                                  }))
-                                }
-                              />
-                              <span>{opt}</span>
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
+                <div className="space-y-4">
+                  <PixelQuestionNavigator
+                    questions={activeLecture.quiz}
+                    answers={answers}
+                    onAnswer={(qId, optIdx) =>
+                      setAnswers((prev) => ({ ...prev, [qId]: optIdx }))
+                    }
+                    onSubmit={submitQuizAnswers}
+                    submitLabel={t.submitQuiz}
+                  />
 
                   {quizFeedback && (
                     <div
@@ -673,14 +643,7 @@ export function CourseSection({
                       {quizFeedback}
                     </div>
                   )}
-
-                  <button
-                    type="submit"
-                    className="pixel-btn bg-pixel-crimson text-pixel-white hover:bg-pixel-black px-6 py-3 font-black text-sm"
-                  >
-                    {t.submitQuiz}
-                  </button>
-                </form>
+                </div>
               )}
             </div>
 

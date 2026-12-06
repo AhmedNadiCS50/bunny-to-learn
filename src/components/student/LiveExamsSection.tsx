@@ -5,6 +5,7 @@ import { doc, setDoc, updateDoc, increment } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { ExamSubmission, LiveExam, UserProfile } from "@/types/platform";
 import { useLanguage } from "@/context/LanguageContext";
+import { PixelQuestionNavigator } from "@/components/student/PixelQuestionNavigator";
 import { Timer, CheckCircle2, Play, Clock } from "lucide-react";
 
 interface LiveExamsSectionProps {
@@ -101,51 +102,16 @@ export function LiveExamsSection({
           </div>
         </div>
 
-        <div className="space-y-4">
-          {activeExam.questions.map((q, idx) => {
-            const opts = lang === "ar" ? q.optionsAr : q.optionsEn;
-            return (
-              <div
-                key={q.id}
-                className="border-2 border-pixel-black bg-pixel-paper p-4 space-y-2"
-              >
-                <p className="font-extrabold text-sm">
-                  {idx + 1}. {lang === "ar" ? q.questionAr : q.questionEn}
-                </p>
-                <div className="grid sm:grid-cols-2 gap-2">
-                  {opts.map((opt, optIdx) => (
-                    <label
-                      key={optIdx}
-                      className={`border-2 border-pixel-black p-2.5 text-sm font-bold cursor-pointer flex items-center gap-2 ${
-                        answers[q.id] === optIdx
-                          ? "bg-pixel-yellow"
-                          : "bg-pixel-white"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name={q.id}
-                        checked={answers[q.id] === optIdx}
-                        onChange={() =>
-                          setAnswers((prev) => ({ ...prev, [q.id]: optIdx }))
-                        }
-                      />
-                      <span>{opt}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <button
-          onClick={() => submitExam(activeExam)}
-          disabled={submitting}
-          className="pixel-btn bg-pixel-crimson text-pixel-white hover:bg-pixel-black px-6 py-3 font-black"
-        >
-          {submitting ? t.loading : t.submitQuiz}
-        </button>
+        <PixelQuestionNavigator
+          questions={activeExam.questions}
+          answers={answers}
+          onAnswer={(qId, optIdx) =>
+            setAnswers((prev) => ({ ...prev, [qId]: optIdx }))
+          }
+          onSubmit={() => submitExam(activeExam)}
+          submitting={submitting}
+          submitLabel={submitting ? t.loading : t.submitQuiz}
+        />
       </div>
     );
   }
