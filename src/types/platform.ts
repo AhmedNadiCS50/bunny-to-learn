@@ -38,8 +38,19 @@ export interface QuizQuestion {
   correctIndex: number;
 }
 
+export interface Playlist {
+  id: string;
+  titleAr: string;
+  titleEn: string;
+  descriptionAr?: string;
+  descriptionEn?: string;
+  order: number;
+  createdAt: number;
+}
+
 export interface Lecture {
   id: string;
+  playlistId?: string;
   order: number;
   titleAr: string;
   titleEn: string;

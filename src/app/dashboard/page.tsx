@@ -24,6 +24,7 @@ import {
   LectureProgress,
   LiveExam,
   PlatformNotification,
+  Playlist,
   ResourceItem,
   SupportTicket,
   UserProfile,
@@ -56,6 +57,7 @@ export default function StudentDashboardPage() {
 
   const [tab, setTab] = useState<TabKey>("course");
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [lectures, setLectures] = useState<Lecture[]>([]);
   const [progressMap, setProgressMap] = useState<Record<string, LectureProgress>>({});
   const [exams, setExams] = useState<LiveExam[]>([]);
@@ -69,7 +71,7 @@ export default function StudentDashboardPage() {
   const loadData = useCallback(async () => {
     if (!db || !profile) return;
 
-    const [lecSnap, progSnap, examSnap, subSnap, resSnap, tkSnap, usrSnap, annSnap, notifSnap] =
+    const [lecSnap, progSnap, examSnap, subSnap, resSnap, tkSnap, usrSnap, annSnap, notifSnap, plSnap] =
       await Promise.all([
         getDocs(collection(db, "lectures")),
         getDocs(query(collection(db, "progress"), where("uid", "==", profile.uid))),
@@ -84,6 +86,7 @@ export default function StudentDashboardPage() {
         getDocs(collection(db, "users")),
         getDocs(collection(db, "announcements")).catch(() => null),
         getDocs(collection(db, "notifications")).catch(() => null),
+        getDocs(collection(db, "playlists")).catch(() => null),
       ]);
 
     setLectures(
@@ -140,6 +143,14 @@ export default function StudentDashboardPage() {
           }))
           .filter((n) => n.isPinned)
           .sort((a, b) => b.createdAt - a.createdAt)
+      );
+    }
+    if (plSnap) {
+      setPlaylists(
+        plSnap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<Playlist, "id">),
+        }))
       );
     }
   }, [profile]);
@@ -340,6 +351,7 @@ export default function StudentDashboardPage() {
         {tab === "course" && (
           <CourseSection
             profile={profile}
+            playlists={playlists}
             lectures={lectures}
             progressMap={progressMap}
             onRefresh={async () => {

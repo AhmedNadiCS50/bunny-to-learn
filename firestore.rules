@@ -33,6 +33,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /playlists/{playlistId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
     match /progress/{progId} {
       allow read: if isSignedIn() && (resource == null || resource.data.uid == request.auth.uid || isAdmin());
       allow create: if isSignedIn() && (

@@ -25,6 +25,7 @@ import {
   LectureProgress,
   LiveExam,
   PlatformNotification,
+  Playlist,
   QuizQuestion,
   ResourceItem,
   SupportTicket,
@@ -71,6 +72,7 @@ export default function AdminDashboardPage() {
 
   const [tab, setTab] = useState<AdminTab>("students");
   const [students, setStudents] = useState<UserProfile[]>([]);
+  const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [lectures, setLectures] = useState<Lecture[]>([]);
   const [allProgress, setAllProgress] = useState<LectureProgress[]>([]);
   const [exams, setExams] = useState<LiveExam[]>([]);
@@ -95,8 +97,13 @@ export default function AdminDashboardPage() {
   const [newsImageUrl, setNewsImageUrl] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
 
+  // Playlist form
+  const [plTitleAr, setPlTitleAr] = useState("");
+  const [plTitleEn, setPlTitleEn] = useState("");
+
   // Lecture form
   const [editingLectureId, setEditingLectureId] = useState<string | null>(null);
+  const [lecPlaylistId, setLecPlaylistId] = useState<string>("");
   const [lecOrder, setLecOrder] = useState(1);
   const [lecTitleAr, setLecTitleAr] = useState("");
   const [lecTitleEn, setLecTitleEn] = useState("");
@@ -148,7 +155,7 @@ export default function AdminDashboardPage() {
 
   const loadAll = useCallback(async () => {
     if (!db) return;
-    const [uSnap, lSnap, pSnap, eSnap, esSnap, rSnap, tSnap, cSnap, aSnap, nSnap] =
+    const [uSnap, lSnap, pSnap, eSnap, esSnap, rSnap, tSnap, cSnap, aSnap, nSnap, plSnap] =
       await Promise.all([
         getDocs(collection(db, "users")),
         getDocs(collection(db, "lectures")),
@@ -160,6 +167,7 @@ export default function AdminDashboardPage() {
         getDocs(collection(db, "communityMessages")),
         getDocs(collection(db, "announcements")).catch(() => null),
         getDocs(collection(db, "notifications")).catch(() => null),
+        getDocs(collection(db, "playlists")).catch(() => null),
       ]);
 
     setStudents(
@@ -217,6 +225,16 @@ export default function AdminDashboardPage() {
           .sort((a, b) => b.createdAt - a.createdAt)
       );
     }
+    if (plSnap) {
+      setPlaylists(
+        plSnap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<Playlist, "id">),
+          }))
+          .sort((a, b) => a.order - b.order)
+      );
+    }
   }, []);
 
   useEffect(() => {
@@ -264,8 +282,23 @@ export default function AdminDashboardPage() {
     );
   };
 
+  const handleCreatePlaylist = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!db || !plTitleAr.trim()) return;
+    await addDoc(collection(db, "playlists"), {
+      titleAr: plTitleAr.trim(),
+      titleEn: plTitleEn.trim() || plTitleAr.trim(),
+      order: playlists.length + 1,
+      createdAt: getNow(),
+    });
+    setPlTitleAr("");
+    setPlTitleEn("");
+    await loadAll();
+  };
+
   const resetLectureForm = (nextOrder?: number) => {
     setEditingLectureId(null);
+    setLecPlaylistId("");
     if (nextOrder !== undefined) setLecOrder(nextOrder);
     setLecTitleAr("");
     setLecTitleEn("");
@@ -290,6 +323,7 @@ export default function AdminDashboardPage() {
 
   const handleStartEditLecture = (lec: Lecture) => {
     setEditingLectureId(lec.id);
+    setLecPlaylistId(lec.playlistId || "");
     setLecOrder(lec.order);
     setLecTitleAr(lec.titleAr);
     setLecTitleEn(lec.titleEn);
@@ -327,6 +361,7 @@ export default function AdminDashboardPage() {
     e.preventDefault();
     if (!db || !lecVideoUrl.trim()) return;
     const payload = {
+      playlistId: lecPlaylistId || "",
       order: Number(lecOrder),
       titleAr: lecTitleAr.trim(),
       titleEn: lecTitleEn.trim() || lecTitleAr.trim(),
@@ -795,6 +830,67 @@ export default function AdminDashboardPage() {
 
         {/* 2. LECTURES MANAGER */}
         {tab === "lectures" && (
+          <div className="space-y-6">
+            {/* Playlists Manager */}
+            <div className="bg-pixel-white pixel-box p-5 space-y-4">
+              <h2 className="text-lg font-black">
+                {lang === "ar"
+                  ? "قوائم التشغيل / الكورسات (Playlists)"
+                  : "Playlists / Courses"}
+              </h2>
+              <form
+                onSubmit={handleCreatePlaylist}
+                className="flex flex-wrap gap-3"
+              >
+                <input
+                  type="text"
+                  required
+                  placeholder="اسم القائمة / الكورس (عربي)"
+                  value={plTitleAr}
+                  onChange={(e) => setPlTitleAr(e.target.value)}
+                  className="flex-1 min-w-[180px] border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+                />
+                <input
+                  type="text"
+                  placeholder="Playlist Name (English)"
+                  value={plTitleEn}
+                  onChange={(e) => setPlTitleEn(e.target.value)}
+                  className="flex-1 min-w-[180px] border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+                />
+                <button
+                  type="submit"
+                  className="pixel-btn bg-pixel-yellow px-4 py-2 text-xs sm:text-sm font-black"
+                >
+                  + إضافة قائمة تشغيل / Add Playlist
+                </button>
+              </form>
+
+              {playlists.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {playlists.map((pl) => (
+                    <div
+                      key={pl.id}
+                      className="bg-pixel-paper border-2 border-pixel-black px-3 py-1.5 flex items-center gap-2 text-xs font-black"
+                    >
+                      <span>{pl.titleAr}</span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!db) return;
+                          await deleteDoc(doc(db, "playlists", pl.id));
+                          await loadAll();
+                        }}
+                        className="text-pixel-crimson hover:text-pixel-black"
+                        aria-label="Delete Playlist"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
           <div className="grid lg:grid-cols-12 gap-6">
             <form
               onSubmit={handleCreateLecture}
@@ -823,6 +919,30 @@ export default function AdminDashboardPage() {
                   </button>
                 )}
               </div>
+
+              {playlists.length > 0 && (
+                <div>
+                  <label className="text-xs font-extrabold block mb-1">
+                    {lang === "ar"
+                      ? "قائمة التشغيل / الكورس (Playlist)"
+                      : "Playlist / Course"}
+                  </label>
+                  <select
+                    value={lecPlaylistId}
+                    onChange={(e) => setLecPlaylistId(e.target.value)}
+                    className="w-full border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
+                  >
+                    <option value="">
+                      {lang === "ar" ? "محاضرات عامة (بدون قائمة)" : "General (No Playlist)"}
+                    </option>
+                    {playlists.map((pl) => (
+                      <option key={pl.id} value={pl.id}>
+                        {pl.titleAr}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
@@ -1029,7 +1149,9 @@ export default function AdminDashboardPage() {
               <h3 className="font-black text-lg">
                 المحاضرات الحالية ({lectures.length})
               </h3>
-              {lectures.map((lec) => (
+              {lectures.map((lec) => {
+                const pl = playlists.find((p) => p.id === lec.playlistId);
+                return (
                 <div
                   key={lec.id}
                   className="bg-pixel-white pixel-box p-4 flex items-center justify-between gap-3"
@@ -1038,6 +1160,11 @@ export default function AdminDashboardPage() {
                     <span className="bg-pixel-yellow border border-pixel-black px-2 py-0.5 text-xs font-black mr-2">
                       #{lec.order}
                     </span>
+                    {pl && (
+                      <span className="bg-pixel-black text-pixel-yellow px-2 py-0.5 text-[10px] font-black mr-2">
+                        {pl.titleAr}
+                      </span>
+                    )}
                     <span className="font-black">{lec.titleAr}</span>
                     <p className="text-xs text-gray-600 font-bold mt-1">
                       Quiz: {lec.quiz.length} Qs • {lec.videoType.toUpperCase()} •{" "}
@@ -1072,8 +1199,10 @@ export default function AdminDashboardPage() {
                     </button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
+          </div>
           </div>
         )}
 

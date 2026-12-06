@@ -6,6 +6,7 @@ import { db } from "@/lib/firebase";
 import {
   Lecture,
   LectureProgress,
+  Playlist,
   UserProfile,
 } from "@/types/platform";
 import { useLanguage } from "@/context/LanguageContext";
@@ -19,10 +20,12 @@ import {
   FileUp,
   Award,
   AlertCircle,
+  ListVideo,
 } from "lucide-react";
 
 interface CourseSectionProps {
   profile: UserProfile;
+  playlists: Playlist[];
   lectures: Lecture[];
   progressMap: Record<string, LectureProgress>;
   onRefresh: () => Promise<void>;
@@ -32,12 +35,33 @@ const getNow = () => Date.now();
 
 export function CourseSection({
   profile,
+  playlists,
   lectures,
   progressMap,
   onRefresh,
 }: CourseSectionProps) {
   const { t, lang } = useLanguage();
-  const sortedLectures = [...lectures].sort((a, b) => a.order - b.order);
+  const sortedPlaylists = [...playlists].sort((a, b) => a.order - b.order);
+  const hasGeneralLectures = lectures.some((l) => !l.playlistId);
+
+  const [selectedPlaylistId, setSelectedPlaylistId] = useState<string>(
+    sortedPlaylists[0]?.id || "__general__"
+  );
+
+  const effectivePlaylistId =
+    selectedPlaylistId === "__general__" ||
+    sortedPlaylists.some((p) => p.id === selectedPlaylistId)
+      ? selectedPlaylistId
+      : sortedPlaylists[0]?.id || "__general__";
+
+  const filteredLectures =
+    sortedPlaylists.length === 0
+      ? lectures
+      : effectivePlaylistId === "__general__"
+      ? lectures.filter((l) => !l.playlistId)
+      : lectures.filter((l) => l.playlistId === effectivePlaylistId);
+
+  const sortedLectures = [...filteredLectures].sort((a, b) => a.order - b.order);
 
   const [selectedId, setSelectedId] = useState<string>(
     sortedLectures[0]?.id || ""
@@ -221,7 +245,7 @@ export function CourseSection({
     }
   };
 
-  if (sortedLectures.length === 0) {
+  if (lectures.length === 0) {
     return (
       <div className="bg-pixel-white pixel-box p-10 text-center space-y-3">
         <PlayCircle className="w-12 h-12 mx-auto text-pixel-crimson" />
@@ -235,7 +259,61 @@ export function CourseSection({
   }
 
   return (
-    <div className="grid lg:grid-cols-12 gap-6">
+    <div className="space-y-6">
+      {/* Playlists / Courses Switcher */}
+      {sortedPlaylists.length > 0 && (
+        <div className="bg-pixel-white pixel-box p-4 space-y-3">
+          <div className="flex items-center gap-2 font-black text-sm">
+            <ListVideo className="w-5 h-5 text-pixel-crimson" />
+            <span>
+              {lang === "ar"
+                ? "اختر الكورس / قائمة التشغيل:"
+                : "Select Course / Playlist:"}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {sortedPlaylists.map((pl) => (
+              <button
+                key={pl.id}
+                type="button"
+                onClick={() => {
+                  setSelectedPlaylistId(pl.id);
+                  setSelectedId("");
+                  setQuizFeedback("");
+                  setAnswers({});
+                }}
+                className={`pixel-btn px-4 py-2 text-xs sm:text-sm font-black ${
+                  effectivePlaylistId === pl.id
+                    ? "bg-pixel-crimson text-pixel-white"
+                    : "bg-pixel-paper text-pixel-black hover:bg-pixel-yellow"
+                }`}
+              >
+                {lang === "ar" ? pl.titleAr : pl.titleEn}
+              </button>
+            ))}
+            {hasGeneralLectures && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedPlaylistId("__general__");
+                  setSelectedId("");
+                  setQuizFeedback("");
+                  setAnswers({});
+                }}
+                className={`pixel-btn px-4 py-2 text-xs sm:text-sm font-black ${
+                  effectivePlaylistId === "__general__"
+                    ? "bg-pixel-crimson text-pixel-white"
+                    : "bg-pixel-paper text-pixel-black hover:bg-pixel-yellow"
+                }`}
+              >
+                {lang === "ar" ? "محاضرات عامة" : "General"}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="grid lg:grid-cols-12 gap-6">
       {/* Lectures Sidebar */}
       <div className="lg:col-span-4 space-y-3">
         <h2 className="text-lg font-black bg-pixel-yellow px-4 py-2.5 pixel-box-sm">
@@ -622,6 +700,7 @@ export function CourseSection({
           </>
         ) : null}
       </div>
+    </div>
     </div>
   );
 }
