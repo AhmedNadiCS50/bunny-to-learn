@@ -500,6 +500,18 @@ export default function AdminDashboardPage() {
     await loadAll();
   };
 
+  const handleSetStudentXp = async (uid: string, currentXp = 0) => {
+    if (!db) return;
+    const raw = window.prompt(
+      lang === "ar" ? "أدخل نقاط XP الجديدة للطالب:" : "Enter new XP value:",
+      String(currentXp)
+    );
+    if (raw === null) return;
+    const parsed = Math.max(0, Math.floor(Number(raw) || 0));
+    await updateDoc(doc(db, "users", uid), { xp: parsed });
+    await loadAll();
+  };
+
   const handleDeleteCommunityMsg = async (msgId: string) => {
     if (!db) return;
     await deleteDoc(doc(db, "communityMessages", msgId));
@@ -861,6 +873,15 @@ export default function AdminDashboardPage() {
                           <span>سحب الإنذار / Withdraw</span>
                         </button>
                       )}
+
+                      <button
+                        type="button"
+                        onClick={() => handleSetStudentXp(st.uid, st.xp)}
+                        className="pixel-btn bg-pixel-white px-3 py-1.5 text-xs font-black flex items-center gap-1"
+                      >
+                        <Pencil className="w-3.5 h-3.5 text-pixel-crimson" />
+                        <span>تعديل XP</span>
+                      </button>
 
                       <button
                         type="button"

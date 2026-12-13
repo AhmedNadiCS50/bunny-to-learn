@@ -77,6 +77,16 @@ export function ProtectedVideoPlayer({
 
   const maxWatchedRef = useRef<number>(initialWatchedSeconds);
   const lastSavedRef = useRef<number>(0);
+  const completedFiredRef = useRef<boolean>(alreadyCompleted);
+  const onProgressUpdateRef = useRef(onProgressUpdate);
+
+  useEffect(() => {
+    onProgressUpdateRef.current = onProgressUpdate;
+  }, [onProgressUpdate]);
+
+  useEffect(() => {
+    completedFiredRef.current = alreadyCompleted;
+  }, [alreadyCompleted]);
 
   const [seekWarning, setSeekWarning] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -118,9 +128,15 @@ export function ProtectedVideoPlayer({
         events: {
           onStateChange: (event: { data: number }) => {
             setIsPlaying(event.data === 1);
-            if (event.data === 0) {
+            if (event.data === 0 && !completedFiredRef.current) {
+              completedFiredRef.current = true;
               const dur = ytPlayerRef.current?.getDuration() || duration || 100;
-              onProgressUpdate(Math.round(dur), Math.round(dur), 100, true);
+              onProgressUpdateRef.current(
+                Math.round(dur),
+                Math.round(dur),
+                100,
+                true
+              );
             }
           },
         },
@@ -166,15 +182,16 @@ export function ProtectedVideoPlayer({
 
       if (dur > 0) {
         const pct = Math.min(100, Math.round((maxWatchedRef.current / dur) * 100));
-        const completed = alreadyCompleted || pct >= 95;
+        const justCompleted = !completedFiredRef.current && pct >= 95;
         const now = Date.now();
-        if (now - lastSavedRef.current > 4000 || completed) {
+        if (justCompleted || (!completedFiredRef.current && now - lastSavedRef.current > 4000)) {
           lastSavedRef.current = now;
-          onProgressUpdate(
+          if (justCompleted) completedFiredRef.current = true;
+          onProgressUpdateRef.current(
             Math.round(maxWatchedRef.current),
             Math.round(dur),
-            completed ? 100 : pct,
-            completed
+            justCompleted ? 100 : pct,
+            alreadyCompleted || justCompleted
           );
         }
       }
@@ -305,16 +322,17 @@ export function ProtectedVideoPlayer({
       100,
       Math.round((maxWatchedRef.current / vid.duration) * 100)
     );
-    const completed = alreadyCompleted || percent >= 95;
+    const justCompleted = !completedFiredRef.current && percent >= 95;
 
     const now = Date.now();
-    if (now - lastSavedRef.current > 4000 || completed) {
+    if (justCompleted || (!completedFiredRef.current && now - lastSavedRef.current > 4000)) {
       lastSavedRef.current = now;
-      onProgressUpdate(
+      if (justCompleted) completedFiredRef.current = true;
+      onProgressUpdateRef.current(
         Math.round(maxWatchedRef.current),
         Math.round(vid.duration),
-        completed ? 100 : percent,
-        completed
+        justCompleted ? 100 : percent,
+        alreadyCompleted || justCompleted
       );
     }
   };
@@ -382,7 +400,10 @@ export function ProtectedVideoPlayer({
               const vid = videoRef.current;
               const dur = vid?.duration ? Math.round(vid.duration) : 100;
               setIsPlaying(false);
-              onProgressUpdate(dur, dur, 100, true);
+              if (!completedFiredRef.current) {
+                completedFiredRef.current = true;
+                onProgressUpdateRef.current(dur, dur, 100, true);
+              }
             }}
             className="w-full h-full bg-black cursor-pointer"
           />

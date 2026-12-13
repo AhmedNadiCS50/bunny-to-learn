@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { doc, setDoc, updateDoc, increment } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import {
@@ -80,6 +80,8 @@ export function CourseSection({
   const [assignmentFileData, setAssignmentFileData] = useState("");
   const [assignmentFileName, setAssignmentFileName] = useState("");
   const [savingAssignment, setSavingAssignment] = useState(false);
+  const awardedVideoXpRef = useRef<Set<string>>(new Set());
+  const awardedQuizXpRef = useRef<Set<string>>(new Set());
 
   const lectureHasAssignment = (lec: Lecture) =>
     lec.hasAssignment !== false &&
@@ -114,6 +116,15 @@ export function CourseSection({
     const progId = `${profile.uid}_${activeLecture.id}`;
     const existing = progressMap[activeLecture.id];
 
+    const shouldAwardXp =
+      completed &&
+      !existing?.videoCompleted &&
+      !awardedVideoXpRef.current.has(activeLecture.id);
+
+    if (shouldAwardXp) {
+      awardedVideoXpRef.current.add(activeLecture.id);
+    }
+
     await setDoc(
       doc(db, "progress", progId),
       {
@@ -137,7 +148,7 @@ export function CourseSection({
       { merge: true }
     );
 
-    if (completed && !existing?.videoCompleted) {
+    if (shouldAwardXp) {
       await updateDoc(doc(db, "users", profile.uid), {
         xp: increment(50),
       }).catch(() => {});
@@ -160,6 +171,15 @@ export function CourseSection({
     const progId = `${profile.uid}_${activeLecture.id}`;
     const existing = progressMap[activeLecture.id];
 
+    const shouldAwardQuizXp =
+      passed &&
+      !existing?.quizPassed &&
+      !awardedQuizXpRef.current.has(activeLecture.id);
+
+    if (shouldAwardQuizXp) {
+      awardedQuizXpRef.current.add(activeLecture.id);
+    }
+
     await setDoc(
       doc(db, "progress", progId),
       {
@@ -180,7 +200,7 @@ export function CourseSection({
       { merge: true }
     );
 
-    if (passed && !existing?.quizPassed) {
+    if (shouldAwardQuizXp) {
       await updateDoc(doc(db, "users", profile.uid), {
         xp: increment(100),
       }).catch(() => {});
