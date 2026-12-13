@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import Link from "next/link";
 import { doc, setDoc, updateDoc, increment } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import {
@@ -31,6 +32,7 @@ interface CourseSectionProps {
   lectures: Lecture[];
   progressMap: Record<string, LectureProgress>;
   onRefresh: () => Promise<void>;
+  lockedPlaylistId?: string;
 }
 
 const getNow = () => Date.now();
@@ -41,6 +43,7 @@ export function CourseSection({
   lectures,
   progressMap,
   onRefresh,
+  lockedPlaylistId,
 }: CourseSectionProps) {
   const { t, lang } = useLanguage();
   const sortedPlaylists = [...playlists].sort((a, b) => a.order - b.order);
@@ -49,23 +52,27 @@ export function CourseSection({
     lectures.some((l) => l.playlistId === pl.id)
   );
 
-  const [selectedPlaylistId, setSelectedPlaylistId] = useState<string>(
+  const [selectedPlaylistId] = useState<string>(
     firstPlaylistWithLectures?.id ||
       (hasGeneralLectures ? "__general__" : sortedPlaylists[0]?.id || "__general__")
   );
 
-  const effectivePlaylistId =
-    selectedPlaylistId === "__general__" ||
-    sortedPlaylists.some((p) => p.id === selectedPlaylistId)
-      ? selectedPlaylistId
-      : sortedPlaylists[0]?.id || "__general__";
+  const effectivePlaylistId = lockedPlaylistId
+    ? lockedPlaylistId
+    : selectedPlaylistId === "__general__" ||
+      sortedPlaylists.some((p) => p.id === selectedPlaylistId)
+    ? selectedPlaylistId
+    : sortedPlaylists[0]?.id || "__general__";
 
-  const filteredLectures =
-    sortedPlaylists.length === 0
-      ? lectures
-      : effectivePlaylistId === "__general__"
+  const filteredLectures = lockedPlaylistId
+    ? lockedPlaylistId === "general" || lockedPlaylistId === "__general__"
       ? lectures.filter((l) => !l.playlistId)
-      : lectures.filter((l) => l.playlistId === effectivePlaylistId);
+      : lectures.filter((l) => l.playlistId === lockedPlaylistId)
+    : sortedPlaylists.length === 0
+    ? lectures
+    : effectivePlaylistId === "__general__"
+    ? lectures.filter((l) => !l.playlistId)
+    : lectures.filter((l) => l.playlistId === effectivePlaylistId);
 
   const sortedLectures = [...filteredLectures].sort((a, b) => a.order - b.order);
 
@@ -286,8 +293,8 @@ export function CourseSection({
 
   return (
     <div className="space-y-6">
-      {/* Playlists / Courses Switcher - Prominent Cards with Smooth Open/Close */}
-      {sortedPlaylists.length > 0 && (
+      {/* Playlists / Courses Switcher - Dedicated Course Pages */}
+      {!lockedPlaylistId && sortedPlaylists.length > 0 && (
         <div className="bg-pixel-white pixel-box p-4 sm:p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 font-black text-base">
@@ -332,15 +339,9 @@ export function CourseSection({
               const count = lectures.filter((l) => l.playlistId === pl.id).length;
               const isSelected = effectivePlaylistId === pl.id;
               return (
-                <button
+                <Link
                   key={pl.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedPlaylistId(pl.id);
-                    setSelectedId("");
-                    setQuizFeedback("");
-                    setAnswers({});
-                  }}
+                  href={`/course/${pl.id}`}
                   className={`pixel-btn p-4 text-start flex items-center justify-between gap-3 ${
                     isSelected
                       ? "bg-pixel-crimson text-pixel-white"
@@ -355,36 +356,18 @@ export function CourseSection({
                       {count} {lang === "ar" ? "محاضرات" : "Lectures"}
                     </span>
                   </div>
-                  <span
-                    className={`px-2 py-1 text-[10px] font-black border-2 border-pixel-black ${
-                      isSelected
-                        ? "bg-pixel-yellow text-pixel-black"
-                        : "bg-pixel-white text-pixel-black"
-                    }`}
-                  >
-                    {isSelected
-                      ? lang === "ar"
-                        ? "محدد ✓"
-                        : "Active ✓"
-                      : lang === "ar"
-                      ? "افتح"
-                      : "Open"}
+                  <span className="px-2.5 py-1 text-[10px] font-black border-2 border-pixel-black bg-pixel-white text-pixel-black">
+                    {lang === "ar" ? "دخول الكورس" : "Open"}
                   </span>
-                </button>
+                </Link>
               );
             })}
             {hasGeneralLectures && (() => {
               const genCount = lectures.filter((l) => !l.playlistId).length;
               const isGenSelected = effectivePlaylistId === "__general__";
               return (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedPlaylistId("__general__");
-                    setSelectedId("");
-                    setQuizFeedback("");
-                    setAnswers({});
-                  }}
+                <Link
+                  href="/course/general"
                   className={`pixel-btn p-4 text-start flex items-center justify-between gap-3 ${
                     isGenSelected
                       ? "bg-pixel-crimson text-pixel-white"
@@ -399,22 +382,10 @@ export function CourseSection({
                       {genCount} {lang === "ar" ? "محاضرات" : "Lectures"}
                     </span>
                   </div>
-                  <span
-                    className={`px-2 py-1 text-[10px] font-black border-2 border-pixel-black ${
-                      isGenSelected
-                        ? "bg-pixel-yellow text-pixel-black"
-                        : "bg-pixel-white text-pixel-black"
-                    }`}
-                  >
-                    {isGenSelected
-                      ? lang === "ar"
-                        ? "محدد ✓"
-                        : "Active ✓"
-                      : lang === "ar"
-                      ? "افتح"
-                      : "Open"}
+                  <span className="px-2.5 py-1 text-[10px] font-black border-2 border-pixel-black bg-pixel-white text-pixel-black">
+                    {lang === "ar" ? "دخول الكورس" : "Open"}
                   </span>
-                </button>
+                </Link>
               );
             })()}
           </div>
