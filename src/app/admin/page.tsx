@@ -716,6 +716,25 @@ export default function AdminDashboardPage() {
                   : 0;
                 const online = isStudentOnline(st);
 
+                const isLecDone = (lec: Lecture) => {
+                  const p = stProg.find((item) => item.lectureId === lec.id);
+                  if (!p) return false;
+                  const quizOk = lec.quiz.length === 0 || p.quizPassed;
+                  const hasAssign =
+                    lec.hasAssignment !== false &&
+                    Boolean(lec.assignmentPromptAr?.trim() || lec.assignmentPromptEn?.trim());
+                  const assignOk = !hasAssign || p.assignmentStatus === "approved";
+                  return p.videoCompleted && quizOk && assignOk;
+                };
+
+                const completedLecsCount = lectures.filter(isLecDone).length;
+                const currentLec =
+                  lectures.find((lec) => !isLecDone(lec)) ||
+                  lectures[lectures.length - 1];
+                const currentLecProg = currentLec
+                  ? stProg.find((item) => item.lectureId === currentLec.id)
+                  : undefined;
+
                 return (
                   <div
                     key={st.uid}
@@ -748,6 +767,37 @@ export default function AdminDashboardPage() {
                         {st.track === "arabic" ? t.trackArabic : t.trackLanguages}
                       </div>
                     </div>
+
+                    {/* Current Lecture & Course Progress */}
+                    {lectures.length > 0 && currentLec && (
+                      <div className="bg-pixel-black text-pixel-white border-2 border-pixel-black p-2.5 text-xs space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-pixel-yellow font-black">
+                            {completedLecsCount >= lectures.length
+                              ? lang === "ar"
+                                ? "أنهى جميع المحاضرات ✓"
+                                : "Completed All Lectures ✓"
+                              : lang === "ar"
+                              ? `المحاضرة الحالية: #${currentLec.order} — ${currentLec.titleAr}`
+                              : `Current Lecture: #${currentLec.order} — ${currentLec.titleEn}`}
+                          </span>
+                          <span className="bg-pixel-crimson text-pixel-white px-1.5 py-0.5 font-pixel text-[10px] shrink-0">
+                            {completedLecsCount}/{lectures.length}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-gray-300 font-bold">
+                          {lang === "ar" ? "مشاهدة المحاضرة الحالية:" : "Current Watch:"}{" "}
+                          <span className="text-pixel-yellow">
+                            {currentLecProg?.watchPercent || 0}%
+                          </span>
+                          {currentLecProg?.quizPassed && (
+                            <span className="ms-2 text-green-400">
+                              • Quiz {currentLecProg.quizScore}% ✓
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )}
 
                     <div className="grid grid-cols-4 gap-2 text-center text-xs font-black">
                       <div className="bg-pixel-yellow border-2 border-pixel-black p-2">
