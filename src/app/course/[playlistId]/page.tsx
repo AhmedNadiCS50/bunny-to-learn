@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { collection, getDocs, query, where } from "firebase/firestore";
@@ -13,7 +13,7 @@ import { CourseSection } from "@/components/student/CourseSection";
 import { Lecture, LectureProgress, Playlist } from "@/types/platform";
 import { ArrowLeft, ArrowRight, BookOpen } from "lucide-react";
 
-export default function DedicatedCoursePage() {
+function DedicatedCourseContent() {
   const params = useParams<{ playlistId: string }>();
   const playlistId = params?.playlistId || "general";
   const { t, lang } = useLanguage();
@@ -136,5 +136,19 @@ export default function DedicatedCoursePage() {
 
       <Footer />
     </div>
+  );
+}
+
+export default function DedicatedCoursePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center font-black text-xl">
+          Loading...
+        </div>
+      }
+    >
+      <DedicatedCourseContent />
+    </Suspense>
   );
 }
