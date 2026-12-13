@@ -13,6 +13,7 @@ import {
 import { useLanguage } from "@/context/LanguageContext";
 import { ProtectedVideoPlayer } from "@/components/ProtectedVideoPlayer";
 import { PixelQuestionNavigator } from "@/components/student/PixelQuestionNavigator";
+import { PixelBunnyLogo } from "@/components/PixelBunnyLogo";
 import {
   Lock,
   Unlock,
@@ -336,55 +337,102 @@ export function CourseSection({
             <div className="overflow-hidden">
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
             {sortedPlaylists.map((pl) => {
-              const count = lectures.filter((l) => l.playlistId === pl.id).length;
-              const isSelected = effectivePlaylistId === pl.id;
+              const plLectures = lectures.filter((l) => l.playlistId === pl.id);
+              const count = plLectures.length;
+              const doneCount = plLectures.filter((l) => {
+                const p = progressMap[l.id];
+                if (!p) return false;
+                const qOk = l.quiz.length === 0 || p.quizPassed;
+                const aOk = !lectureHasAssignment(l) || p.assignmentStatus === "approved";
+                return p.videoCompleted && qOk && aOk;
+              }).length;
+
               return (
                 <Link
                   key={pl.id}
                   href={`/course/${pl.id}`}
-                  className={`pixel-btn p-4 text-start flex items-center justify-between gap-3 ${
-                    isSelected
-                      ? "bg-pixel-crimson text-pixel-white"
-                      : "bg-pixel-yellow text-pixel-black hover:bg-pixel-paper"
-                  }`}
+                  className="pixel-btn bg-pixel-white hover:bg-pixel-yellow text-pixel-black overflow-hidden flex flex-col justify-between group"
                 >
-                  <div>
-                    <span className="block text-base sm:text-lg font-black">
-                      {lang === "ar" ? pl.titleAr : pl.titleEn}
+                  <div className="relative">
+                    {pl.thumbnailUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={pl.thumbnailUrl}
+                        alt={lang === "ar" ? pl.titleAr : pl.titleEn}
+                        className="w-full h-36 object-cover border-b-3 border-pixel-black group-hover:scale-105 transition-transform duration-300"
+                      />
+                    ) : (
+                      <div className="w-full h-36 bg-pixel-yellow border-b-3 border-pixel-black flex flex-col items-center justify-center gap-1 font-pixel text-xs text-pixel-crimson">
+                        <PixelBunnyLogo size={42} animate={false} />
+                        <span>BUNNY COURSE</span>
+                      </div>
+                    )}
+                    <span className="absolute top-2 start-2 bg-pixel-black text-pixel-yellow border-2 border-pixel-black px-2 py-0.5 text-[10px] font-pixel shadow-[2px_2px_0px_#DC143C]">
+                      #{pl.order}
                     </span>
-                    <span className="text-xs font-bold opacity-90">
-                      {count} {lang === "ar" ? "محاضرات" : "Lectures"}
+                    <span className="absolute bottom-2 end-2 bg-pixel-crimson text-pixel-white border-2 border-pixel-black px-2 py-0.5 text-[10px] font-black shadow-[2px_2px_0px_#111]">
+                      {doneCount}/{count} ✓
                     </span>
                   </div>
-                  <span className="px-2.5 py-1 text-[10px] font-black border-2 border-pixel-black bg-pixel-white text-pixel-black">
-                    {lang === "ar" ? "دخول الكورس" : "Open"}
-                  </span>
+                  <div className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <span className="block text-base sm:text-lg font-black leading-tight">
+                          {lang === "ar" ? pl.titleAr : pl.titleEn}
+                        </span>
+                        {(lang === "ar" ? pl.descriptionAr : pl.descriptionEn) && (
+                          <span className="block text-xs font-bold text-gray-600 line-clamp-2 mt-0.5">
+                            {lang === "ar" ? pl.descriptionAr : pl.descriptionEn}
+                          </span>
+                        )}
+                        <span className="block text-xs font-bold text-gray-600 mt-0.5">
+                          {count} {lang === "ar" ? "محاضرات" : "Lectures"} •{" "}
+                          <span className="text-pixel-crimson">
+                            {doneCount}/{count}{" "}
+                            {lang === "ar" ? "مكتملة" : "Done"}
+                          </span>
+                        </span>
+                      </div>
+                      <span className="px-3 py-1.5 text-xs font-black border-2 border-pixel-black bg-pixel-crimson text-pixel-white shrink-0">
+                        {lang === "ar" ? "دخول" : "Open"}
+                      </span>
+                    </div>
+                    <div className="w-full h-2.5 bg-pixel-paper border-2 border-pixel-black p-0.5">
+                      <div
+                        className="h-full bg-pixel-crimson transition-all duration-500"
+                        style={{
+                          width: `${count ? Math.round((doneCount / count) * 100) : 0}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
                 </Link>
               );
             })}
             {hasGeneralLectures && (() => {
-              const genCount = lectures.filter((l) => !l.playlistId).length;
-              const isGenSelected = effectivePlaylistId === "__general__";
+              const genLectures = lectures.filter((l) => !l.playlistId);
+              const genCount = genLectures.length;
               return (
                 <Link
                   href="/course/general"
-                  className={`pixel-btn p-4 text-start flex items-center justify-between gap-3 ${
-                    isGenSelected
-                      ? "bg-pixel-crimson text-pixel-white"
-                      : "bg-pixel-paper text-pixel-black hover:bg-pixel-yellow"
-                  }`}
+                  className="pixel-btn bg-pixel-white hover:bg-pixel-yellow text-pixel-black overflow-hidden flex flex-col justify-between"
                 >
-                  <div>
-                    <span className="block text-base sm:text-lg font-black">
-                      {lang === "ar" ? "الكورس الأساسي / عام" : "General Course"}
-                    </span>
-                    <span className="text-xs font-bold opacity-90">
-                      {genCount} {lang === "ar" ? "محاضرات" : "Lectures"}
+                  <div className="w-full h-28 bg-pixel-paper border-b-3 border-pixel-black flex items-center justify-center font-pixel text-lg text-pixel-black">
+                    GENERAL
+                  </div>
+                  <div className="p-4 flex items-center justify-between gap-3">
+                    <div>
+                      <span className="block text-base sm:text-lg font-black">
+                        {lang === "ar" ? "الكورس الأساسي / عام" : "General Course"}
+                      </span>
+                      <span className="text-xs font-bold text-gray-600">
+                        {genCount} {lang === "ar" ? "محاضرات" : "Lectures"}
+                      </span>
+                    </div>
+                    <span className="px-3 py-1.5 text-xs font-black border-2 border-pixel-black bg-pixel-crimson text-pixel-white shrink-0">
+                      {lang === "ar" ? "دخول الكورس" : "Open"}
                     </span>
                   </div>
-                  <span className="px-2.5 py-1 text-[10px] font-black border-2 border-pixel-black bg-pixel-white text-pixel-black">
-                    {lang === "ar" ? "دخول الكورس" : "Open"}
-                  </span>
                 </Link>
               );
             })()}
@@ -394,6 +442,7 @@ export function CourseSection({
         </div>
       )}
 
+      {(lockedPlaylistId || sortedPlaylists.length === 0) && (
       <div
         key={effectivePlaylistId}
         className="grid lg:grid-cols-12 gap-6 animate-[fadeSlideIn_0.3s_ease-out]"
@@ -748,6 +797,7 @@ export function CourseSection({
         ) : null}
       </div>
     </div>
+      )}
     <style jsx>{`
       @keyframes fadeSlideIn {
         from {

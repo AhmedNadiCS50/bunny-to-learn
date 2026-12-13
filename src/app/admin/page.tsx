@@ -13,6 +13,7 @@ import {
 } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
 import { db, isAllowedAdminEmail, storage } from "@/lib/firebase";
+import { fileToOptimizedDataUrl } from "@/lib/image";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { Navbar } from "@/components/Navbar";
@@ -50,6 +51,9 @@ import {
   Pencil,
   Tv,
   Bell,
+  ImagePlus,
+  X,
+  Save,
 } from "lucide-react";
 
 type AdminTab =
@@ -102,8 +106,13 @@ export default function AdminDashboardPage() {
   const [searchQuery, setSearchQuery] = useState("");
 
   // Playlist form
+  const [editingPlaylistId, setEditingPlaylistId] = useState<string | null>(null);
   const [plTitleAr, setPlTitleAr] = useState("");
   const [plTitleEn, setPlTitleEn] = useState("");
+  const [plDescriptionAr, setPlDescriptionAr] = useState("");
+  const [plDescriptionEn, setPlDescriptionEn] = useState("");
+  const [plThumbnailUrl, setPlThumbnailUrl] = useState("");
+  const [plThumbBusy, setPlThumbBusy] = useState(false);
 
   // Lecture form
   const [editingLectureId, setEditingLectureId] = useState<string | null>(null);
@@ -286,17 +295,90 @@ export default function AdminDashboardPage() {
     );
   };
 
-  const handleCreatePlaylist = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!db || !plTitleAr.trim()) return;
-    await addDoc(collection(db, "playlists"), {
-      titleAr: plTitleAr.trim(),
-      titleEn: plTitleEn.trim() || plTitleAr.trim(),
-      order: playlists.length + 1,
-      createdAt: getNow(),
-    });
+  const resetPlaylistForm = () => {
+    setEditingPlaylistId(null);
     setPlTitleAr("");
     setPlTitleEn("");
+    setPlDescriptionAr("");
+    setPlDescriptionEn("");
+    setPlThumbnailUrl("");
+  };
+
+  const handleStartEditPlaylist = (pl: Playlist) => {
+    setEditingPlaylistId(pl.id);
+    setPlTitleAr(pl.titleAr);
+    setPlTitleEn(pl.titleEn || "");
+    setPlDescriptionAr(pl.descriptionAr || "");
+    setPlDescriptionEn(pl.descriptionEn || "");
+    setPlThumbnailUrl(pl.thumbnailUrl || "");
+  };
+
+  const handlePlaylistThumbUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      alert(
+        lang === "ar"
+          ? "من فضلك اختر ملف صورة صحيح (JPG / PNG / WEBP)."
+          : "Please choose a valid image file (JPG / PNG / WEBP)."
+      );
+      return;
+    }
+    setPlThumbBusy(true);
+    try {
+      const dataUrl = await fileToOptimizedDataUrl(file, {
+        maxWidth: 960,
+        maxHeight: 540,
+        maxChars: 380_000,
+      });
+      if (dataUrl.length > 420_000) {
+        alert(
+          lang === "ar"
+            ? "الصورة كبيرة جداً. من فضلك اختر صورة أصغر أو استخدم رابط صورة."
+            : "Image is too large. Please pick a smaller image or paste an image URL."
+        );
+        return;
+      }
+      setPlThumbnailUrl(dataUrl);
+    } catch {
+      alert(
+        lang === "ar"
+          ? "تعذر قراءة الصورة. جرب صورة أخرى."
+          : "Could not read this image. Try another one."
+      );
+    } finally {
+      setPlThumbBusy(false);
+    }
+  };
+
+  const handleSavePlaylist = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!db || !plTitleAr.trim()) return;
+
+    const payload = {
+      titleAr: plTitleAr.trim(),
+      titleEn: plTitleEn.trim() || plTitleAr.trim(),
+      descriptionAr: plDescriptionAr.trim(),
+      descriptionEn: plDescriptionEn.trim() || plDescriptionAr.trim(),
+      thumbnailUrl: plThumbnailUrl.trim(),
+    };
+
+    if (editingPlaylistId) {
+      await updateDoc(doc(db, "playlists", editingPlaylistId), payload);
+    } else {
+      const nextOrder =
+        playlists.reduce((max, p) => Math.max(max, p.order || 0), 0) + 1;
+      await addDoc(collection(db, "playlists"), {
+        ...payload,
+        order: nextOrder,
+        createdAt: getNow(),
+      });
+    }
+
+    resetPlaylistForm();
     await loadAll();
   };
 
@@ -906,64 +988,268 @@ export default function AdminDashboardPage() {
         {/* 2. LECTURES MANAGER */}
         {tab === "lectures" && (
           <div className="space-y-6">
-            {/* Playlists Manager */}
+            {/* Playlists / Courses Manager */}
             <div className="bg-pixel-white pixel-box p-5 space-y-4">
-              <h2 className="text-lg font-black">
-                {lang === "ar"
-                  ? "قوائم التشغيل / الكورسات (Playlists)"
-                  : "Playlists / Courses"}
-              </h2>
-              <form
-                onSubmit={handleCreatePlaylist}
-                className="flex flex-wrap gap-3"
-              >
-                <input
-                  type="text"
-                  required
-                  placeholder="اسم القائمة / الكورس (عربي)"
-                  value={plTitleAr}
-                  onChange={(e) => setPlTitleAr(e.target.value)}
-                  className="flex-1 min-w-[180px] border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
-                />
-                <input
-                  type="text"
-                  placeholder="Playlist Name (English)"
-                  value={plTitleEn}
-                  onChange={(e) => setPlTitleEn(e.target.value)}
-                  className="flex-1 min-w-[180px] border-2 border-pixel-black bg-pixel-paper px-3 py-2 text-sm font-bold"
-                />
-                <button
-                  type="submit"
-                  className="pixel-btn bg-pixel-yellow px-4 py-2 text-xs sm:text-sm font-black"
-                >
-                  + إضافة قائمة تشغيل / Add Playlist
-                </button>
-              </form>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-black flex items-center gap-2">
+                  <ImagePlus className="w-5 h-5 text-pixel-crimson" />
+                  <span>
+                    {lang === "ar"
+                      ? "الكورسات وصور الغلاف"
+                      : "Courses & Thumbnails"}
+                  </span>
+                </h2>
+                {editingPlaylistId && (
+                  <button
+                    type="button"
+                    onClick={resetPlaylistForm}
+                    className="pixel-btn bg-pixel-paper px-3 py-1 text-xs font-black"
+                  >
+                    {lang === "ar" ? "إلغاء التعديل" : "Cancel Edit"}
+                  </button>
+                )}
+              </div>
 
-              {playlists.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {playlists.map((pl) => (
-                    <div
-                      key={pl.id}
-                      className="bg-pixel-paper border-2 border-pixel-black px-3 py-1.5 flex items-center gap-2 text-xs font-black"
-                    >
-                      <span>{pl.titleAr}</span>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (!db) return;
-                          await deleteDoc(doc(db, "playlists", pl.id));
-                          await loadAll();
-                        }}
-                        className="text-pixel-crimson hover:text-pixel-black"
-                        aria-label="Delete Playlist"
+              <div className="grid lg:grid-cols-12 gap-5">
+                <form
+                  onSubmit={handleSavePlaylist}
+                  className="lg:col-span-5 bg-pixel-paper border-2 border-pixel-black p-4 space-y-3"
+                >
+                  <h3 className="font-black text-sm flex items-center gap-2">
+                    {editingPlaylistId ? (
+                      <Pencil className="w-4 h-4 text-pixel-crimson" />
+                    ) : (
+                      <Plus className="w-4 h-4 text-pixel-crimson" />
+                    )}
+                    <span>
+                      {editingPlaylistId
+                        ? lang === "ar"
+                          ? "تعديل الكورس"
+                          : "Edit Course"
+                        : lang === "ar"
+                        ? "إضافة كورس جديد"
+                        : "Add New Course"}
+                    </span>
+                  </h3>
+
+                  <input
+                    type="text"
+                    required
+                    placeholder="اسم الكورس (عربي)"
+                    value={plTitleAr}
+                    onChange={(e) => setPlTitleAr(e.target.value)}
+                    className="w-full border-2 border-pixel-black bg-pixel-white px-3 py-2 text-sm font-bold"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Course Name (English)"
+                    value={plTitleEn}
+                    onChange={(e) => setPlTitleEn(e.target.value)}
+                    className="w-full border-2 border-pixel-black bg-pixel-white px-3 py-2 text-sm font-bold"
+                  />
+                  <textarea
+                    rows={2}
+                    placeholder="وصف قصير للكورس (اختياري)"
+                    value={plDescriptionAr}
+                    onChange={(e) => setPlDescriptionAr(e.target.value)}
+                    className="w-full border-2 border-pixel-black bg-pixel-white px-3 py-2 text-xs font-bold"
+                  />
+
+                  {/* Course thumbnail */}
+                  <div className="border-2 border-pixel-black bg-pixel-white p-3 space-y-2">
+                    <label className="block text-xs font-black flex items-center gap-1.5">
+                      <ImagePlus className="w-4 h-4 text-pixel-crimson" />
+                      <span>
+                        {lang === "ar"
+                          ? "الصورة المصغرة للكورس (Thumbnail)"
+                          : "Course Thumbnail"}
+                      </span>
+                    </label>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label
+                        className={`pixel-btn bg-pixel-yellow px-3 py-1.5 text-xs font-black cursor-pointer ${
+                          plThumbBusy ? "opacity-60 pointer-events-none" : ""
+                        }`}
                       >
-                        ✕
-                      </button>
+                        <span className="flex items-center gap-1.5">
+                          <ImagePlus className="w-3.5 h-3.5" />
+                          <span>
+                            {plThumbBusy
+                              ? t.loading
+                              : lang === "ar"
+                              ? "رفع صورة من الجهاز"
+                              : "Upload Image"}
+                          </span>
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handlePlaylistThumbUpload}
+                          disabled={plThumbBusy}
+                          className="hidden"
+                        />
+                      </label>
+
+                      {plThumbnailUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setPlThumbnailUrl("")}
+                          className="pixel-btn bg-pixel-crimson text-pixel-white px-3 py-1.5 text-xs font-black flex items-center gap-1"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          <span>{lang === "ar" ? "إزالة" : "Remove"}</span>
+                        </button>
+                      )}
                     </div>
-                  ))}
+
+                    <input
+                      type="url"
+                      dir="ltr"
+                      placeholder={
+                        plThumbnailUrl.startsWith("data:")
+                          ? lang === "ar"
+                            ? "صورة مرفوعة ✓ (أو ضع رابط آخر)"
+                            : "Uploaded ✓ (or paste another URL)"
+                          : "https://... (أو رابط صورة)"
+                      }
+                      value={
+                        plThumbnailUrl.startsWith("data:")
+                          ? ""
+                          : plThumbnailUrl
+                      }
+                      onChange={(e) => setPlThumbnailUrl(e.target.value)}
+                      className="w-full border border-pixel-black bg-pixel-white px-2.5 py-1.5 text-xs font-bold"
+                    />
+
+                    {plThumbnailUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={plThumbnailUrl}
+                        alt="Thumbnail preview"
+                        className="w-full aspect-video object-cover border-2 border-pixel-black"
+                      />
+                    ) : (
+                      <div className="w-full aspect-video bg-pixel-paper border-2 border-dashed border-pixel-black/40 flex items-center justify-center text-[11px] font-black text-gray-500 text-center px-2">
+                        {lang === "ar"
+                          ? "معاينة الصورة المصغرة ستظهر هنا"
+                          : "Thumbnail preview appears here"}
+                      </div>
+                    )}
+                    <p className="text-[10px] font-bold text-gray-600">
+                      {lang === "ar"
+                        ? "مقاس مقترح 16:9 — يتم ضغط الصورة تلقائياً قبل الحفظ."
+                        : "Suggested 16:9 ratio — images are compressed automatically."}
+                    </p>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full pixel-btn bg-pixel-yellow hover:bg-pixel-crimson hover:text-pixel-white py-2.5 text-sm font-black flex items-center justify-center gap-2"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>
+                      {editingPlaylistId
+                        ? lang === "ar"
+                          ? "حفظ تعديلات الكورس"
+                          : "Save Course Changes"
+                        : lang === "ar"
+                        ? "إضافة الكورس"
+                        : "Add Course"}
+                    </span>
+                  </button>
+                </form>
+
+                <div className="lg:col-span-7 space-y-2.5">
+                  <h3 className="font-black text-sm">
+                    {lang === "ar"
+                      ? `الكورسات الحالية (${playlists.length})`
+                      : `Current Courses (${playlists.length})`}
+                  </h3>
+
+                  {playlists.length === 0 ? (
+                    <div className="bg-pixel-paper border-2 border-dashed border-pixel-black/40 p-6 text-center text-xs font-black text-gray-600">
+                      {lang === "ar"
+                        ? "لا توجد كورسات بعد. أضف أول كورس وصورته المصغرة."
+                        : "No courses yet. Add your first course with a thumbnail."}
+                    </div>
+                  ) : (
+                    <div className="max-h-[520px] overflow-y-auto space-y-2.5 pe-1">
+                      {playlists.map((pl) => {
+                        const lectureCount = lectures.filter(
+                          (l) => l.playlistId === pl.id
+                        ).length;
+                        return (
+                          <div
+                            key={pl.id}
+                            className={`border-2 border-pixel-black p-2.5 flex items-center gap-3 ${
+                              editingPlaylistId === pl.id
+                                ? "bg-pixel-yellow"
+                                : "bg-pixel-paper"
+                            }`}
+                          >
+                            {pl.thumbnailUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={pl.thumbnailUrl}
+                                alt={pl.titleAr}
+                                className="w-24 h-16 object-cover border-2 border-pixel-black shrink-0"
+                              />
+                            ) : (
+                              <div className="w-24 h-16 bg-pixel-white border-2 border-pixel-black flex items-center justify-center font-pixel text-[9px] text-pixel-crimson text-center shrink-0 px-1">
+                                {lang === "ar" ? "بدون صورة" : "NO IMAGE"}
+                              </div>
+                            )}
+
+                            <div className="flex-1 min-w-0">
+                              <p className="font-black text-sm truncate">
+                                {pl.titleAr}
+                              </p>
+                              {pl.titleEn && pl.titleEn !== pl.titleAr && (
+                                <p className="text-[11px] font-bold text-gray-600 truncate">
+                                  {pl.titleEn}
+                                </p>
+                              )}
+                              <p className="text-[10px] font-black text-pixel-crimson mt-0.5">
+                                {lectureCount}{" "}
+                                {lang === "ar" ? "محاضرة" : "lectures"}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditPlaylist(pl)}
+                                className="pixel-btn bg-pixel-yellow text-pixel-black p-2"
+                                aria-label="Edit Playlist"
+                                title={lang === "ar" ? "تعديل الكورس" : "Edit course"}
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (!db) return;
+                                  await deleteDoc(doc(db, "playlists", pl.id));
+                                  if (editingPlaylistId === pl.id) {
+                                    resetPlaylistForm();
+                                  }
+                                  await loadAll();
+                                }}
+                                className="pixel-btn bg-pixel-crimson text-pixel-white p-2"
+                                aria-label="Delete Playlist"
+                                title={lang === "ar" ? "حذف الكورس" : "Delete course"}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
             </div>
 
           <div className="grid lg:grid-cols-12 gap-6">

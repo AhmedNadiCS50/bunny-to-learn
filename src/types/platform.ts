@@ -44,6 +44,7 @@ export interface Playlist {
   titleEn: string;
   descriptionAr?: string;
   descriptionEn?: string;
+  thumbnailUrl?: string;
   order: number;
   createdAt: number;
 }

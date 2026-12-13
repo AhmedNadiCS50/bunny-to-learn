@@ -39,7 +39,7 @@ export function PixelTvNewsBoard({
   const current = active[safeIndex];
 
   return (
-    <div dir="ltr" className="w-full flex justify-start pb-2">
+    <div dir="ltr" className="w-full flex justify-center pb-2">
       {/* 3D Perspective Container */}
       <div
         className="w-full max-w-3xl"

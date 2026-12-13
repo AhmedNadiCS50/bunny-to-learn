@@ -97,28 +97,49 @@ function DedicatedCourseContent() {
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 py-6 pb-20 space-y-6">
         {/* Course Header & Back Button */}
-        <div className="bg-pixel-yellow pixel-box p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="bg-pixel-crimson text-pixel-white p-2.5 border-2 border-pixel-black">
-              <BookOpen className="w-6 h-6" />
-            </div>
-            <div>
-              <span className="text-xs font-black text-pixel-crimson uppercase block">
-                {lang === "ar" ? "صفحة الكورس المخصصة" : "Dedicated Course"}
-              </span>
-              <h1 className="text-xl sm:text-2xl font-black">{courseTitle}</h1>
+        <div className="bg-pixel-yellow pixel-box overflow-hidden">
+          <div className="flex flex-col sm:flex-row">
+            {currentPlaylist?.thumbnailUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={currentPlaylist.thumbnailUrl}
+                alt={courseTitle}
+                className="w-full sm:w-52 h-36 sm:h-auto object-cover border-b-3 sm:border-b-0 sm:border-e-3 border-pixel-black shrink-0"
+              />
+            )}
+            <div className="flex-1 p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="bg-pixel-crimson text-pixel-white p-2.5 border-2 border-pixel-black">
+                  <BookOpen className="w-6 h-6" />
+                </div>
+                <div>
+                  <span className="text-xs font-black text-pixel-crimson uppercase block">
+                    {lang === "ar" ? "صفحة الكورس المخصصة" : "Dedicated Course"}
+                  </span>
+                  <h1 className="text-xl sm:text-2xl font-black">{courseTitle}</h1>
+                  {(lang === "ar"
+                    ? currentPlaylist?.descriptionAr
+                    : currentPlaylist?.descriptionEn) && (
+                    <p className="text-xs sm:text-sm font-bold text-pixel-black/80 mt-1 max-w-xl">
+                      {lang === "ar"
+                        ? currentPlaylist?.descriptionAr
+                        : currentPlaylist?.descriptionEn}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <Link
+                href="/dashboard"
+                className="pixel-btn bg-pixel-black text-pixel-yellow hover:bg-pixel-crimson hover:text-pixel-white px-4 py-2.5 text-xs sm:text-sm font-black flex items-center gap-2"
+              >
+                <BackArrow className="w-4 h-4" />
+                <span>
+                  {lang === "ar" ? "العودة للوحة الطالب" : "Back to Dashboard"}
+                </span>
+              </Link>
             </div>
           </div>
-
-          <Link
-            href="/dashboard"
-            className="pixel-btn bg-pixel-black text-pixel-yellow hover:bg-pixel-crimson hover:text-pixel-white px-4 py-2.5 text-xs sm:text-sm font-black flex items-center gap-2"
-          >
-            <BackArrow className="w-4 h-4" />
-            <span>
-              {lang === "ar" ? "العودة للوحة الطالب" : "Back to Dashboard"}
-            </span>
-          </Link>
         </div>
 
         <CourseSection

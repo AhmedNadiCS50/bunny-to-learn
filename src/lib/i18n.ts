@@ -128,7 +128,7 @@ export const translations = {
     // Admin
     adminDashboard: "لوحة تحكم الأدمن",
     adminStudents: "الطلبة والمتابعة المباشرة",
-    adminLectures: "إدارة المحاضرات",
+    adminLectures: "المحاضرات والكورسات",
     adminAssignments: "تصحيح الواجبات",
     adminExams: "الامتحانات المباشرة",
     adminResources: "المصادر",
@@ -264,7 +264,7 @@ export const translations = {
     // Admin
     adminDashboard: "Admin Control Panel",
     adminStudents: "Students & Live Monitor",
-    adminLectures: "Manage Lectures",
+    adminLectures: "Lectures & Courses",
     adminAssignments: "Grade Assignments",
     adminExams: "Live Exams",
     adminResources: "Resources",

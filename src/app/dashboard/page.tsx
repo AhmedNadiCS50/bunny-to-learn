@@ -40,6 +40,9 @@ import {
   Sparkles,
   MessageSquare,
   Menu,
+  GraduationCap,
+  ClipboardCheck,
+  FileCheck2,
 } from "lucide-react";
 
 type TabKey =
@@ -209,6 +212,26 @@ export default function StudentDashboardPage() {
   const xp = profile.xp || 0;
   const { level, progressPercent: levelProgress } = getLevelInfo(xp);
 
+  const lectureHasAssignment = (lec: Lecture) =>
+    lec.hasAssignment !== false &&
+    Boolean(lec.assignmentPromptAr?.trim() || lec.assignmentPromptEn?.trim());
+
+  const completedLectures = lectures.filter((lec) => {
+    const p = progressMap[lec.id];
+    if (!p) return false;
+    const quizOk = lec.quiz.length === 0 || p.quizPassed;
+    const assignOk = !lectureHasAssignment(lec) || p.assignmentStatus === "approved";
+    return p.videoCompleted && quizOk && assignOk;
+  }).length;
+  const totalLectures = lectures.length;
+  const quizzesPassed = Object.values(progressMap).filter((p) => p.quizPassed).length;
+  const projectsApproved = Object.values(progressMap).filter(
+    (p) => p.assignmentStatus === "approved"
+  ).length;
+  const overallProgress = totalLectures
+    ? Math.round((completedLectures / totalLectures) * 100)
+    : 0;
+
   const tabs: { key: TabKey; label: string; icon: React.ElementType }[] = [
     { key: "course", label: t.tabCourse, icon: BookOpen },
     { key: "exams", label: t.tabExams, icon: Timer },
@@ -273,44 +296,51 @@ export default function StudentDashboardPage() {
         {/* 3D Pixel TV News Board above student name */}
         <PixelTvNewsBoard announcements={announcements} />
 
-        {/* Welcome Banner */}
-        <div className="relative bg-pixel-yellow pixel-box p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+        {/* Welcome / Hero Banner */}
+        <div className="relative bg-pixel-yellow pixel-box p-4 sm:p-6 space-y-4">
           {/* Peeking Bunny popping out from top-right of yellow banner */}
-          <div className="pointer-events-none hidden sm:block absolute -top-9 right-8">
+          <div className="pointer-events-none hidden sm:block absolute -top-9 end-8">
             <PixelBunnyLogo size={46} animate />
           </div>
-          <div className="flex items-center gap-3">
-            {profile.photoURL ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={profile.photoURL}
-                alt={profile.fullName}
-                className="w-12 h-12 border-2 border-pixel-black object-cover"
-              />
-            ) : (
-              <div className="w-12 h-12 bg-pixel-crimson text-pixel-white border-2 border-pixel-black flex items-center justify-center font-black text-lg">
-                {profile.fullName?.[0] || "B"}
-              </div>
-            )}
-            <div>
-              <h1 className="text-lg sm:text-2xl font-black">
-                {profile.fullName}
-              </h1>
-              <p className="text-xs font-bold text-pixel-black/80">
-                {profile.track === "arabic" ? t.trackArabic : t.trackLanguages}
-              </p>
-            </div>
-          </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="bg-pixel-white border-2 border-pixel-black px-3 py-1.5 shadow-[3px_3px_0px_#111] min-w-[140px]">
-                <div className="flex items-center justify-between text-[11px] font-black mb-1">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              {profile.photoURL ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={profile.photoURL}
+                  alt={profile.fullName}
+                  className="w-14 h-14 border-3 border-pixel-black object-cover shrink-0 shadow-[3px_3px_0px_#111]"
+                />
+              ) : (
+                <div className="w-14 h-14 bg-pixel-crimson text-pixel-white border-3 border-pixel-black flex items-center justify-center font-black text-xl shrink-0 shadow-[3px_3px_0px_#111]">
+                  {profile.fullName?.[0] || "B"}
+                </div>
+              )}
+              <div className="min-w-0">
+                <span className="inline-flex items-center gap-1 bg-pixel-black text-pixel-yellow text-[10px] font-black px-2 py-0.5 mb-1">
+                  <Sparkles className="w-3 h-3 text-pixel-crimson" />
+                  {lang === "ar" ? "أهلاً بعودتك" : "WELCOME BACK"}
+                </span>
+                <h1 className="text-lg sm:text-2xl font-black truncate">
+                  {profile.fullName}
+                </h1>
+                <p className="text-xs font-bold text-pixel-black/80">
+                  {profile.track === "arabic" ? t.trackArabic : t.trackLanguages} •{" "}
+                  {lang === "ar" ? "المستوى" : "Level"} {level}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 w-full lg:w-auto">
+              <div className="bg-pixel-white border-2 border-pixel-black px-3 py-2 shadow-[3px_3px_0px_#111]">
+                <div className="flex items-center justify-between text-[11px] font-black mb-1.5">
                   <span className="font-pixel text-pixel-crimson">
                     LVL {String(level).padStart(2, "0")}
                   </span>
                   <span>{levelProgress}%</span>
                 </div>
-                <div className="w-full h-2 bg-pixel-paper border border-pixel-black">
+                <div className="w-full h-2.5 bg-pixel-paper border border-pixel-black p-0.5">
                   <div
                     className="h-full bg-pixel-crimson transition-all duration-500"
                     style={{ width: `${levelProgress}%` }}
@@ -318,33 +348,144 @@ export default function StudentDashboardPage() {
                 </div>
               </div>
 
-              <div className="bg-pixel-black text-pixel-yellow px-4 py-2 border-2 border-pixel-white font-pixel text-sm flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-pixel-crimson" />
-                <span>{xp} XP</span>
+              <div className="bg-pixel-black text-pixel-yellow border-2 border-pixel-white px-3 py-2 shadow-[3px_3px_0px_#DC143C] flex flex-col justify-between">
+                <span className="text-[10px] font-black text-pixel-white/80">
+                  {lang === "ar" ? "نقاط الخبرة" : "Total XP"}
+                </span>
+                <span className="font-pixel text-xl flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-pixel-crimson" />
+                  {xp}
+                </span>
               </div>
             </div>
+          </div>
+
+          {/* Overall curriculum progress */}
+          <div className="bg-pixel-white border-2 border-pixel-black shadow-[3px_3px_0px_#111] p-3 space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-black">
+              <span className="flex items-center gap-1.5 min-w-0">
+                <GraduationCap className="w-4 h-4 text-pixel-crimson shrink-0" />
+                <span className="truncate">
+                  {lang === "ar"
+                    ? "تقدمك الكلي في المنهج"
+                    : "Overall Curriculum Progress"}
+                </span>
+              </span>
+              <span className="font-pixel text-pixel-crimson shrink-0">
+                {overallProgress}%
+              </span>
+            </div>
+            <div className="w-full h-3 bg-pixel-paper border-2 border-pixel-black p-0.5">
+              <div
+                className="h-full bg-pixel-crimson transition-all duration-500"
+                style={{ width: `${overallProgress}%` }}
+              />
+            </div>
+            <p className="text-[11px] font-bold text-gray-700">
+              {completedLectures}/{totalLectures}{" "}
+              {lang === "ar" ? "محاضرة مكتملة" : "lectures completed"} •{" "}
+              {quizzesPassed} {lang === "ar" ? "كويز ناجح" : "quizzes passed"} •{" "}
+              {projectsApproved}{" "}
+              {lang === "ar" ? "مشروع معتمد" : "projects approved"}
+            </p>
+          </div>
+        </div>
+
+        {/* Quick Stats */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            {
+              label: lang === "ar" ? "محاضرات مكتملة" : "Lectures Done",
+              value: `${completedLectures}/${totalLectures}`,
+              icon: BookOpen,
+              card: "bg-pixel-white",
+              iconBox: "bg-pixel-yellow text-pixel-black",
+              labelClass: "text-gray-600",
+            },
+            {
+              label: lang === "ar" ? "كويزات ناجحة" : "Quizzes Passed",
+              value: `${quizzesPassed}`,
+              icon: ClipboardCheck,
+              card: "bg-pixel-yellow",
+              iconBox: "bg-pixel-black text-pixel-yellow",
+              labelClass: "text-pixel-black/80",
+            },
+            {
+              label: lang === "ar" ? "مشاريع معتمدة" : "Projects Approved",
+              value: `${projectsApproved}`,
+              icon: FileCheck2,
+              card: "bg-pixel-white",
+              iconBox: "bg-pixel-crimson text-pixel-white",
+              labelClass: "text-gray-600",
+            },
+            {
+              label: lang === "ar" ? "امتحانات مجدولة" : "Scheduled Exams",
+              value: `${exams.length}`,
+              icon: Timer,
+              card: "bg-pixel-crimson text-pixel-white",
+              iconBox: "bg-pixel-yellow text-pixel-black",
+              labelClass: "text-pixel-white/90",
+            },
+          ].map((tile) => {
+            const Icon = tile.icon;
+            return (
+              <div
+                key={tile.label}
+                className={`${tile.card} pixel-box-sm p-3 flex items-center gap-3`}
+              >
+                <div
+                  className={`${tile.iconBox} border-2 border-pixel-black p-2 shrink-0`}
+                >
+                  <Icon className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p
+                    className={`text-[10px] sm:text-xs font-bold truncate ${tile.labelClass}`}
+                  >
+                    {tile.label}
+                  </p>
+                  <p className="text-lg sm:text-xl font-pixel font-black leading-tight">
+                    {tile.value}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
         </div>
 
         {/* 7 Navigation Tabs - Desktop/Tablet */}
-        <div className="hidden md:flex md:flex-wrap gap-2">
-          {tabs.map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.key;
-            return (
-              <button
-                key={item.key}
-                onClick={() => setTab(item.key)}
-                className={`pixel-btn shrink-0 whitespace-nowrap px-4 py-2.5 font-black text-sm flex items-center gap-2 ${
-                  active
-                    ? "bg-pixel-crimson text-pixel-white"
-                    : "bg-pixel-white text-pixel-black hover:bg-pixel-yellow"
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
+        <div className="hidden md:block sticky top-[72px] z-30 -mx-3 sm:-mx-4 px-3 sm:px-4 py-2 bg-pixel-paper/95 backdrop-blur-sm border-b-2 border-pixel-black/10">
+          <div className="flex flex-wrap gap-2">
+            {tabs.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  onClick={() => setTab(item.key)}
+                  className={`pixel-btn shrink-0 whitespace-nowrap px-4 py-2.5 font-black text-sm flex items-center gap-2 ${
+                    active
+                      ? "bg-pixel-crimson text-pixel-white"
+                      : "bg-pixel-white text-pixel-black hover:bg-pixel-yellow"
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{item.label}</span>
+                  {item.key === "course" && totalLectures > 0 && (
+                    <span
+                      className={`font-pixel text-[10px] px-1.5 py-0.5 border ${
+                        active
+                          ? "bg-pixel-black text-pixel-yellow border-pixel-yellow"
+                          : "bg-pixel-yellow text-pixel-black border-pixel-black"
+                      }`}
+                    >
+                      {completedLectures}/{totalLectures}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Active Section */}
@@ -395,34 +536,39 @@ export default function StudentDashboardPage() {
       </main>
 
       {/* Native Mobile App Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-pixel-white border-t-4 border-pixel-black shadow-[0_-4px_12px_rgba(0,0,0,0.12)]">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-pixel-white border-t-4 border-pixel-black shadow-[0_-4px_12px_rgba(0,0,0,0.12)] pb-[env(safe-area-inset-bottom)]">
         {mobileMoreOpen && (
-          <div className="bg-pixel-paper border-b-3 border-pixel-black p-3 grid grid-cols-3 gap-2">
-            {[
-              { key: "resources" as TabKey, label: t.tabResources, icon: FolderOpen },
-              { key: "support" as TabKey, label: t.tabSupport, icon: LifeBuoy },
-              { key: "profile" as TabKey, label: t.tabProfile, icon: User },
-            ].map((item) => {
-              const Icon = item.icon;
-              const active = tab === item.key;
-              return (
-                <button
-                  key={item.key}
-                  onClick={() => {
-                    setTab(item.key);
-                    setMobileMoreOpen(false);
-                  }}
-                  className={`pixel-btn py-2.5 px-2 font-black text-[11px] flex flex-col items-center gap-1 ${
-                    active
-                      ? "bg-pixel-crimson text-pixel-white"
-                      : "bg-pixel-white text-pixel-black"
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span className="truncate max-w-full">{item.label}</span>
-                </button>
-              );
-            })}
+          <div className="bg-pixel-paper border-b-3 border-pixel-black p-3 space-y-2">
+            <p className="text-[10px] font-black text-pixel-crimson uppercase">
+              {lang === "ar" ? "المزيد من الأقسام" : "More Sections"}
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { key: "resources" as TabKey, label: t.tabResources, icon: FolderOpen },
+                { key: "support" as TabKey, label: t.tabSupport, icon: LifeBuoy },
+                { key: "profile" as TabKey, label: t.tabProfile, icon: User },
+              ].map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    onClick={() => {
+                      setTab(item.key);
+                      setMobileMoreOpen(false);
+                    }}
+                    className={`pixel-btn py-2.5 px-2 font-black text-[11px] flex flex-col items-center gap-1 ${
+                      active
+                        ? "bg-pixel-crimson text-pixel-white"
+                        : "bg-pixel-white text-pixel-black"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span className="truncate max-w-full">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 
