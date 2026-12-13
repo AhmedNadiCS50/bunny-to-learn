@@ -3,17 +3,24 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
-import { ShieldAlert, MonitorX } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 
 /** Shortcuts that open the browser DevTools / view-source / save dialog. */
 const SHIFT_COMBOS = ["i", "j", "c", "k", "m", "e"];
 
-/** How much the window gap must grow before we treat it as a docked DevTools panel. */
-const GAP_GROWTH_WIDTH = 200;
-const GAP_GROWTH_HEIGHT = 200;
+/**
+ * How much the window gap must grow (in CSS pixels) before we treat it as a
+ * docked DevTools panel. This is a *growth* check measured against the gap at
+ * page load, so browser chrome, bookmarks bars, zoom level and embedded
+ * webviews never trigger it on their own.
+ */
+const GAP_GROWTH = 260;
+
+/** Consecutive positive checks required before the overlay is shown. */
+const REQUIRED_HITS = 3;
 
 /** How often the guard re-checks the page. */
-const CHECK_INTERVAL_MS = 900;
+const CHECK_INTERVAL_MS = 1200;
 
 type Gap = { width: number; height: number; dpr: number };
 
@@ -36,11 +43,9 @@ export function AntiInspectGuard() {
   const { profile } = useAuth();
   const { lang } = useLanguage();
   const [blocked, setBlocked] = useState(false);
-  const [reason, setReason] = useState<"size" | "console">("size");
 
   const isAdmin = profile?.role === "admin";
   const baselineRef = useRef<Gap | null>(null);
-  const consoleHitsRef = useRef(0);
 
   // Keep the page from scrolling behind the blocking overlay.
   useEffect(() => {
@@ -58,8 +63,8 @@ export function AntiInspectGuard() {
     if (isAdmin) return;
 
     let disposed = false;
+    let hits = 0;
     baselineRef.current = null;
-    consoleHitsRef.current = 0;
 
     const handleContextMenu = (event: MouseEvent) => {
       event.preventDefault();
@@ -83,77 +88,33 @@ export function AntiInspectGuard() {
       event.stopPropagation();
     };
 
-    /**
-     * Ask the DevTools console to serialise a probe object. The getters only run
-     * when a console panel is actually rendering output, so a successful hit
-     * means DevTools is open (even when docked as a separate window).
-     */
-    const consoleProbeSupported =
-      process.env.NODE_ENV === "production" &&
-      // Embedded Electron shells expose the console outside DevTools, which
-      // would produce false positives without any way for the user to close it.
-      !/electron/i.test(navigator.userAgent);
-
-    const probeConsole = () => {
-      if (!consoleProbeSupported) return false;
-      let opened = false;
-      try {
-        const pattern = /bunny-to-learn/ as RegExp & { toString: () => string };
-        pattern.toString = () => {
-          opened = true;
-          return "";
-        };
-        console.log(pattern);
-
-        const probeElement = document.createElement("div");
-        Object.defineProperty(probeElement, "id", {
-          configurable: true,
-          get() {
-            opened = true;
-            return "";
-          },
-        });
-        console.dir(probeElement);
-      } catch {
-        // Ignore; a blocked console just means we keep the other checks running.
-      }
-      return opened;
-    };
-
     const evaluate = () => {
       if (disposed) return;
 
       const gap = readWindowGap();
-      if (gap) {
-        const baseline = baselineRef.current;
-        if (!baseline) {
-          baselineRef.current = gap;
-        } else if (Math.abs(gap.dpr - baseline.dpr) > 0.01) {
-          // Browser zoom changed, which alters innerWidth without opening DevTools.
-          baselineRef.current = gap;
-        } else if (
-          gap.width - baseline.width > GAP_GROWTH_WIDTH ||
-          gap.height - baseline.height > GAP_GROWTH_HEIGHT
-        ) {
-          setReason("size");
-          setBlocked(true);
-          return;
-        }
-      }
+      if (!gap) return;
 
-      // Require two consecutive console hits so a one-off probe from an
-      // extension cannot block a legitimate visit.
-      if (probeConsole()) {
-        consoleHitsRef.current += 1;
-        if (consoleHitsRef.current >= 2) {
-          setReason("console");
-          setBlocked(true);
-        }
+      const baseline = baselineRef.current;
+      if (!baseline) {
+        baselineRef.current = gap;
         return;
       }
 
-      consoleHitsRef.current = 0;
-      setBlocked(false);
+      if (Math.abs(gap.dpr - baseline.dpr) > 0.01) {
+        // Browser zoom changed, which alters innerWidth without DevTools.
+        baselineRef.current = gap;
+        hits = 0;
+        return;
+      }
+
+      const grew =
+        gap.width - baseline.width > GAP_GROWTH ||
+        gap.height - baseline.height > GAP_GROWTH;
+
+      // Only block when the larger gap is sustained, so a transient resize
+      // (or a docked side panel being opened) cannot lock the page.
+      hits = grew ? hits + 1 : 0;
+      setBlocked(hits >= REQUIRED_HITS);
     };
 
     document.addEventListener("contextmenu", handleContextMenu);
@@ -185,11 +146,7 @@ export function AntiInspectGuard() {
     >
       <div className="w-full max-w-md space-y-4 border-4 border-pixel-crimson bg-pixel-white p-6 shadow-[8px_8px_0px_#FFD600]">
         <div className="mx-auto flex h-14 w-14 items-center justify-center border-2 border-pixel-black bg-pixel-crimson text-pixel-white">
-          {reason === "console" ? (
-            <MonitorX className="h-8 w-8" />
-          ) : (
-            <ShieldAlert className="h-8 w-8" />
-          )}
+          <ShieldAlert className="h-8 w-8" />
         </div>
         <h2 className="text-xl font-black text-pixel-crimson">
           {lang === "ar"
