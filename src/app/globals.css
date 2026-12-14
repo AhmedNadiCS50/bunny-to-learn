@@ -25,6 +25,65 @@ body {
   font-family: var(--font-cairo), sans-serif;
   overflow-x: hidden;
   max-width: 100vw;
+  /* Mobile-first: stable tap behavior and safe rendering */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@media (max-width: 640px) {
+  .pixel-box {
+    border-width: 2px;
+    box-shadow: 3px 3px 0px #111111;
+  }
+
+  .pixel-box-yellow {
+    border-width: 2px;
+    box-shadow: 3px 3px 0px #ffd600;
+  }
+
+  .pixel-box-crimson {
+    border-width: 2px;
+    box-shadow: 3px 3px 0px #dc143c;
+  }
+
+  .pixel-btn {
+    border-width: 2px;
+    box-shadow: 3px 3px 0px #111111;
+  }
+
+  .pixel-btn:hover:not(:disabled) {
+    box-shadow: 4px 4px 0px #111111;
+  }
+
+  .pixel-btn:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0px #111111;
+  }
+}
+
+html[data-theme="dark"] .pixel-box,
+html[data-theme="dark"] .pixel-box-yellow,
+html[data-theme="dark"] .pixel-box-crimson,
+html[data-theme="dark"] .pixel-btn {
+  border-color: #ffd600;
+}
+
+@media (max-width: 640px) {
+  html[data-theme="dark"] .pixel-box {
+    box-shadow: 3px 3px 0px #ffd600;
+  }
+
+  html[data-theme="dark"] .pixel-box-yellow {
+    box-shadow: 3px 3px 0px #ffd600;
+  }
+
+  html[data-theme="dark"] .pixel-box-crimson {
+    box-shadow: 3px 3px 0px #ffd600;
+  }
+
+  html[data-theme="dark"] .pixel-btn {
+    box-shadow: 3px 3px 0px #ffd600;
+  }
 }
 
 .font-pixel {

@@ -715,20 +715,20 @@ export default function AdminDashboardPage() {
     <div className="min-h-screen flex flex-col pixel-grid-bg">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
-        <div className="bg-pixel-black text-pixel-white pixel-box-yellow p-5 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-black text-pixel-yellow">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 py-5 sm:py-8 space-y-5 sm:space-y-6">
+        <div className="bg-pixel-black text-pixel-white pixel-box-yellow p-4 sm:p-5 flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center justify-between gap-3 sm:gap-4">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-black text-pixel-yellow">
               {t.adminDashboard}
             </h1>
-            <p className="text-xs text-gray-300 font-bold" dir="ltr">
+            <p className="text-[11px] sm:text-xs text-gray-300 font-bold break-all" dir="ltr">
               {profile.email}
             </p>
           </div>
 
           <button
             onClick={loadAll}
-            className="pixel-btn bg-pixel-yellow text-pixel-black px-4 py-2 text-xs font-black flex items-center gap-2"
+            className="pixel-btn bg-pixel-yellow text-pixel-black px-3 sm:px-4 py-2 text-xs font-black flex items-center gap-2 self-start sm:self-auto"
           >
             <RefreshCw className="w-4 h-4" />
             <span>{lang === "ar" ? "تحديث البيانات" : "Refresh"}</span>

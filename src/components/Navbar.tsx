@@ -69,34 +69,34 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 bg-pixel-white border-b-4 border-pixel-black">
-      <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
-        <Link href="/" className="flex items-center gap-3 group">
+      <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2 sm:py-3 flex items-center justify-between gap-2 sm:gap-3 flex-wrap">
+        <Link href="/" className="flex items-center gap-2 sm:gap-3 group min-w-0">
           <div
-            className={`p-1.5 pixel-box-sm transition-colors ${
+            className={`p-1 pixel-box-sm transition-colors ${
               mood === "angry"
                 ? "bg-pixel-crimson"
                 : "bg-pixel-yellow group-hover:bg-pixel-crimson"
             }`}
           >
-            <PixelBunnyLogo size={36} animate={false} mood={mood} />
+            <PixelBunnyLogo size={30} animate={false} mood={mood} />
           </div>
-          <div>
-            <span className="font-pixel text-lg sm:text-xl font-bold tracking-tight text-pixel-black block leading-none">
+          <div className="min-w-0">
+            <span className="font-pixel text-base sm:text-xl font-bold tracking-tight text-pixel-black block leading-none truncate">
               {t.brand}
             </span>
-            <span className="text-xs font-bold text-pixel-crimson">
+            <span className="text-[10px] sm:text-xs font-bold text-pixel-crimson">
               PIXEL ACADEMY
             </span>
           </div>
         </Link>
 
-        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <div className="flex items-center gap-1.5 sm:gap-3 flex-wrap justify-end">
           {profile && (
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setBellOpen((prev) => !prev)}
-                className="pixel-btn bg-pixel-white hover:bg-pixel-yellow px-2.5 py-2 relative flex items-center"
+                className="pixel-btn bg-pixel-white hover:bg-pixel-yellow px-2 py-2 sm:px-2.5 relative flex items-center"
                 aria-label="Notifications"
               >
                 <Bell className="w-4 h-4 text-pixel-crimson" />
@@ -158,7 +158,7 @@ export function Navbar() {
 
           <button
             onClick={toggleTheme}
-            className="pixel-btn bg-pixel-white hover:bg-pixel-yellow px-2.5 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5"
+            className="pixel-btn bg-pixel-white hover:bg-pixel-yellow px-2 py-2 sm:px-2.5 text-xs sm:text-sm font-bold flex items-center gap-1.5"
             aria-label="Toggle Dark Mode"
             title={dark ? "Light Mode" : "Dark Mode"}
           >
@@ -171,27 +171,27 @@ export function Navbar() {
 
           <button
             onClick={toggleLang}
-            className="pixel-btn bg-pixel-white hover:bg-pixel-yellow px-3 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5"
+            className="pixel-btn bg-pixel-white hover:bg-pixel-yellow px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-bold flex items-center gap-1"
             aria-label="Switch Language"
           >
             <Globe className="w-4 h-4" />
-            <span>{t.switchLang}</span>
+            <span className="hidden xs:inline sm:inline">{t.switchLang}</span>
           </button>
 
           {profile ? (
             <>
               <Link
                 href={profile.role === "admin" ? "/admin" : "/dashboard"}
-                className="pixel-btn bg-pixel-yellow hover:bg-pixel-crimson hover:text-pixel-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5"
+                className="pixel-btn bg-pixel-yellow hover:bg-pixel-crimson hover:text-pixel-white px-2.5 sm:px-4 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5"
               >
                 <LayoutDashboard className="w-4 h-4" />
-                <span>
+                <span className="hidden sm:inline">
                   {profile.role === "admin" ? t.adminDashboard : t.tabCourse}
                 </span>
               </Link>
               <button
                 onClick={signOut}
-                className="pixel-btn bg-pixel-black text-pixel-white hover:bg-pixel-crimson px-3 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5"
+                className="pixel-btn bg-pixel-black text-pixel-white hover:bg-pixel-crimson px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5"
               >
                 <LogOut className="w-4 h-4" />
                 <span className="hidden sm:inline">{t.logout}</span>
@@ -201,16 +201,16 @@ export function Navbar() {
             <>
               <Link
                 href="/auth"
-                className="pixel-btn bg-pixel-yellow px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold"
+                className="pixel-btn bg-pixel-yellow px-2.5 sm:px-4 py-2 text-[11px] sm:text-sm font-bold"
               >
                 {t.studentLogin}
               </Link>
               <Link
                 href="/admin/login"
-                className="pixel-btn bg-pixel-crimson text-pixel-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5"
+                className="pixel-btn bg-pixel-crimson text-pixel-white px-2.5 sm:px-4 py-2 text-[11px] sm:text-sm font-bold flex items-center gap-1.5"
               >
                 <ShieldCheck className="w-4 h-4" />
-                <span>{t.adminLogin}</span>
+                <span className="hidden sm:inline">{t.adminLogin}</span>
               </Link>
             </>
           )}
