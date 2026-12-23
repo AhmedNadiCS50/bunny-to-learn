@@ -3,8 +3,10 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import {
   User,
+  getRedirectResult,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut as firebaseSignOut,
 } from "firebase/auth";
 import { doc, getDoc, onSnapshot, setDoc, updateDoc } from "firebase/firestore";
@@ -121,6 +123,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!isFirebaseConfigured || !auth) {
       return;
     }
+
+    getRedirectResult(auth)
+      .then(async (res) => {
+        if (res?.user) {
+          isSigningInRef.current = true;
+          try {
+            await loadOrCreateProfile(res.user, true);
+          } finally {
+            isSigningInRef.current = false;
+          }
+        }
+      })
+      .catch(() => {});
+
     const unsub = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
       if (user) {
@@ -192,6 +208,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await signInWithPopup(auth, googleProvider);
       await loadOrCreateProfile(res.user, true);
       return res.user;
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code;
+      if (
+        code === "auth/popup-blocked" ||
+        code === "auth/operation-not-supported-in-this-environment"
+      ) {
+        await signInWithRedirect(auth, googleProvider);
+        return null;
+      }
+      throw err;
     } finally {
       isSigningInRef.current = false;
     }
