@@ -31,6 +31,7 @@ export default function AuthPage() {
   const [birthDate, setBirthDate] = useState("");
   const [track, setTrack] = useState<TrackType>("arabic");
   const [submitting, setSubmitting] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -44,12 +45,16 @@ export default function AuthPage() {
   }, [loading, profile, router]);
 
   const handleGoogleSignIn = async () => {
+    if (googleBusy) return;
     setError("");
+    setGoogleBusy(true);
     try {
       await signInWithGoogle();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to sign in";
       setError(msg);
+    } finally {
+      setGoogleBusy(false);
     }
   };
 
@@ -146,7 +151,7 @@ export default function AuthPage() {
           ) : !firebaseUser ? (
             <button
               onClick={handleGoogleSignIn}
-              disabled={!isFirebaseConfigured}
+              disabled={!isFirebaseConfigured || googleBusy}
               className="w-full pixel-btn bg-pixel-yellow hover:bg-pixel-crimson hover:text-pixel-white py-4 px-6 font-black text-base flex items-center justify-center gap-3"
             >
               <svg className="w-6 h-6 bg-white rounded-full p-0.5" viewBox="0 0 24 24">

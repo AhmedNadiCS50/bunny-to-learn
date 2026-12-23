@@ -126,10 +126,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    getRedirectResult(auth)
-      .then(async (res) => {
+    let cancelled = false;
+    let unsub: (() => void) | undefined;
+
+    const initAuth = async () => {
+      try {
+        const res = await getRedirectResult(auth!);
         const hadPending = sessionStorage.getItem("bunny_redirect_pending") === "1";
         sessionStorage.removeItem("bunny_redirect_pending");
+
         if (res?.user) {
           isSigningInRef.current = true;
           try {
@@ -137,26 +142,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           } finally {
             isSigningInRef.current = false;
           }
-        } else if (hadPending && !auth?.currentUser) {
+        } else if (hadPending && !auth!.currentUser) {
           setRedirectBlockedError(true);
         }
-      })
-      .catch(() => {
+      } catch {
         sessionStorage.removeItem("bunny_redirect_pending");
-      });
-
-    const unsub = onAuthStateChanged(auth, async (user) => {
-      setFirebaseUser(user);
-      if (user) {
-        if (!isSigningInRef.current) {
-          await loadOrCreateProfile(user, false);
-        }
-      } else {
-        setProfile(null);
       }
-      setLoading(false);
-    });
-    return () => unsub();
+
+      if (cancelled || !auth) return;
+
+      unsub = onAuthStateChanged(auth, async (user) => {
+        setFirebaseUser(user);
+        if (user) {
+          if (!isSigningInRef.current) {
+            await loadOrCreateProfile(user, false);
+          }
+        } else {
+          setProfile(null);
+        }
+        setLoading(false);
+      });
+    };
+
+    void initAuth();
+
+    return () => {
+      cancelled = true;
+      unsub?.();
+    };
   }, [loadOrCreateProfile]);
 
   // Real-time single-device session enforcement for students
