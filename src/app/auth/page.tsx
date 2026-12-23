@@ -19,6 +19,7 @@ export default function AuthPage() {
     profile,
     loading,
     sessionKicked,
+    redirectBlockedError,
     signInWithGoogle,
     refreshProfile,
   } = useAuth();
@@ -123,6 +124,14 @@ export default function AuthPage() {
               {lang === "ar"
                 ? "تم تسجيل خروجك تلقائياً لأن حسابك تم فتحه من جهاز آخر."
                 : "You were signed out because your account was logged in on another device."}
+            </div>
+          )}
+
+          {redirectBlockedError && (
+            <div className="bg-pixel-yellow text-pixel-black border-2 border-pixel-black p-3 text-xs sm:text-sm font-bold">
+              {lang === "ar"
+                ? "المتصفح منع النافذة المنبثقة وحفظ الجلسة. من فضلك اسمح بالـ Popups للموقع من إعدادات المتصفح (بجانب شريط الرابط فوق) أو افتح الموقع في متصفح Chrome الأساسي."
+                : "Your browser blocked the sign-in popup and third-party cookies. Please allow Popups for this site in your browser settings or open in Chrome/Safari."}
             </div>
           )}
 

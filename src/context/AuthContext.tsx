@@ -26,6 +26,7 @@ interface AuthContextValue {
   profile: UserProfile | null;
   loading: boolean;
   sessionKicked: boolean;
+  redirectBlockedError: boolean;
   clearSessionKicked: () => void;
   signInWithGoogle: () => Promise<User | null>;
   signOut: () => Promise<void>;
@@ -41,6 +42,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isFirebaseConfigured && Boolean(auth)
   );
   const [sessionKicked, setSessionKicked] = useState(false);
+  const [redirectBlockedError, setRedirectBlockedError] = useState(false);
   const isSigningInRef = useRef(false);
 
   const loadOrCreateProfile = useCallback(
@@ -126,6 +128,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     getRedirectResult(auth)
       .then(async (res) => {
+        const hadPending = sessionStorage.getItem("bunny_redirect_pending") === "1";
+        sessionStorage.removeItem("bunny_redirect_pending");
         if (res?.user) {
           isSigningInRef.current = true;
           try {
@@ -133,9 +137,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           } finally {
             isSigningInRef.current = false;
           }
+        } else if (hadPending && !auth?.currentUser) {
+          setRedirectBlockedError(true);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        sessionStorage.removeItem("bunny_redirect_pending");
+      });
 
     const unsub = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
@@ -203,6 +211,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error("Firebase is not configured yet.");
     }
     setSessionKicked(false);
+    setRedirectBlockedError(false);
     isSigningInRef.current = true;
     try {
       const res = await signInWithPopup(auth, googleProvider);
@@ -214,6 +223,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         code === "auth/popup-blocked" ||
         code === "auth/operation-not-supported-in-this-environment"
       ) {
+        sessionStorage.setItem("bunny_redirect_pending", "1");
         await signInWithRedirect(auth, googleProvider);
         return null;
       }
@@ -250,6 +260,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         profile,
         loading,
         sessionKicked,
+        redirectBlockedError,
         clearSessionKicked: () => setSessionKicked(false),
         signInWithGoogle,
         signOut,
